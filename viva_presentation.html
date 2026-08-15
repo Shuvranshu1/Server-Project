@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Viva Presentation - Proactive Server Monitoring & Alerts</title>
+    <!-- Google Fonts & FontAwesome -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- PptxGenJS for instant PowerPoint (.pptx) file generation -->
+    <script src="https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --bg-card-hover: #334155;
+            --accent-primary: #38bdf8;
+            --accent-secondary: #818cf8;
+            --accent-success: #34d399;
+            --accent-warning: #fbbf24;
+            --accent-danger: #f87171;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --sidebar-width: 280px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top Header Bar */
+        header {
+            height: 60px;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            z-index: 100;
+        }
+
+        .header-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--accent-primary);
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .btn {
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--accent-primary);
+            color: var(--accent-primary);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #0284c7, #4f46e5);
+            border: none;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);
+            color: white;
+        }
+
+        /* Main Workspace Layout */
+        .workspace {
+            flex: 1;
+            display: flex;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Slide Overview Sidebar */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: #090d16;
+            border-right: 1px solid var(--border-color);
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: margin-left 0.3s ease;
+        }
+
+        .sidebar.collapsed {
+            margin-left: calc(-1 * var(--sidebar-width));
+        }
+
+        .thumb-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .thumb-card:hover {
+            border-color: var(--accent-primary);
+        }
+
+        .thumb-card.active {
+            border-color: var(--accent-primary);
+            background: rgba(56, 189, 248, 0.1);
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+        }
+
+        .thumb-num {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--accent-primary);
+        }
+
+        .thumb-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Slide View Area */
+        .stage {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            position: relative;
+            background: radial-gradient(circle at 50% 50%, #1e293b 0%, #0f172a 100%);
+        }
+
+        .slide-container {
+            width: 100%;
+            max-width: 1100px;
+            aspect-ratio: 16 / 9;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            padding: 48px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* Slide Content Styling */
+        .slide-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 16px;
+            margin-bottom: 24px;
+        }
+
+        .slide-header h2 {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .slide-header h2 i {
+            color: var(--accent-primary);
+        }
+
+        .slide-category {
+            background: rgba(129, 140, 248, 0.15);
+            color: var(--accent-secondary);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .slide-body {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 20px;
+        }
+
+        .grid-4 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            gap: 16px;
+        }
+
+        .card {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .card-accent {
+            border-left: 4px solid var(--accent-primary);
+        }
+
+        .card-success {
+            border-left: 4px solid var(--accent-success);
+        }
+
+        .card-warning {
+            border-left: 4px solid var(--accent-warning);
+        }
+
+        .card-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--accent-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-text {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        ul.bullet-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        ul.bullet-list li {
+            position: relative;
+            padding-left: 28px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            color: #cbd5e1;
+        }
+
+        ul.bullet-list li::before {
+            content: "\f00c";
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            position: absolute;
+            left: 0;
+            top: 2px;
+            color: var(--accent-primary);
+            font-size: 0.85rem;
+        }
+
+        .metric-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(56, 189, 248, 0.1);
+            color: var(--accent-primary);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        /* Slide Footer */
+        .slide-footer {
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .footer-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .footer-logo {
+            font-weight: 700;
+            color: var(--accent-secondary);
+        }
+
+        /* Speaker Notes Panel */
+        .notes-panel {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #090d16;
+            border-top: 2px solid var(--accent-primary);
+            padding: 20px 32px;
+            max-height: 220px;
+            overflow-y: auto;
+            transform: translateY(100%);
+            transition: transform 0.3s ease;
+            z-index: 50;
+        }
+
+        .notes-panel.open {
+            transform: translateY(0);
+        }
+
+        .notes-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .notes-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--accent-warning);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .notes-content {
+            font-size: 0.95rem;
+            color: #e2e8f0;
+            line-height: 1.6;
+        }
+
+        /* Bottom Controls Bar */
+        .controls-bar {
+            height: 60px;
+            background: rgba(15, 23, 42, 0.95);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 32px;
+        }
+
+        .nav-buttons {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .progress-container {
+            flex: 1;
+            max-width: 400px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .progress-bar {
+            flex: 1;
+            height: 6px;
+            background: var(--bg-card);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .slide-counter {
+            font-size: 0.85rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-muted);
+        }
+
+        /* Table Styling */
+        .presentation-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            margin-top: 8px;
+        }
+
+        .presentation-table th {
+            background: rgba(30, 41, 59, 0.9);
+            color: var(--accent-primary);
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 2px solid var(--border-color);
+            font-weight: 700;
+        }
+
+        .presentation-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border-color);
+            color: #cbd5e1;
+        }
+
+        .presentation-table tr:hover td {
+            background: rgba(56, 189, 248, 0.05);
+        }
+
+        .badge-pass {
+            background: rgba(52, 211, 153, 0.15);
+            color: var(--accent-success);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 0.75rem;
+        }
+
+        .badge-descoped {
+            background: rgba(251, 191, 36, 0.15);
+            color: var(--accent-warning);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 0.75rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Bar -->
+    <header>
+        <div class="header-title">
+            <i class="fa-solid fa-server"></i>
+            <span>Proactive Server Monitoring & Alerts</span>
+            <span class="metric-badge">MTech Viva Presentation</span>
+        </div>
+        <div class="header-controls">
+            <button class="btn" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i> Slides</button>
+            <button class="btn" onclick="toggleNotes()"><i class="fa-solid fa-note-sticky"></i> Speaker Notes (N)</button>
+            <button class="btn btn-primary" onclick="exportToPPTX()"><i class="fa-solid fa-file-powerpoint"></i> Download Clean .PPTX</button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+        <!-- Sidebar Slide Thumbnails -->
+        <div class="sidebar" id="sidebar"></div>
+
+        <!-- Stage Area -->
+        <div class="stage">
+            <div class="slide-container" id="slide-container">
+                <!-- Slide Content Injected via JavaScript -->
+            </div>
+
+            <!-- Speaker Notes Panel -->
+            <div class="notes-panel" id="notes-panel">
+                <div class="notes-header">
+                    <span class="notes-title"><i class="fa-solid fa-microphone"></i> Viva Presenter Script / Speaking Notes</span>
+                    <button class="btn" onclick="toggleNotes()" style="padding:2px 8px; font-size:0.75rem;">Close</button>
+                </div>
+                <div class="notes-content" id="notes-content">
+                    Click 'N' or toggle Speaker Notes to view speaker prompt script.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Controls Bar -->
+    <div class="controls-bar">
+        <div class="nav-buttons">
+            <button class="btn" onclick="prevSlide()"><i class="fa-solid fa-arrow-left"></i> Previous</button>
+            <button class="btn" onclick="nextSlide()">Next <i class="fa-solid fa-arrow-right"></i></button>
+        </div>
+
+        <div class="progress-container">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <div class="slide-counter" id="slide-counter">Slide 1 / 15</div>
+        </div>
+
+        <div class="nav-buttons">
+            <button class="btn" onclick="toggleFullScreen()"><i class="fa-solid fa-expand"></i> Fullscreen</button>
+        </div>
+    </div>
+
+    <!-- Presentation Data & Controller Logic -->
+    <script>
+        const slidesData = [
+            {
+                id: 1,
+                category: "BITS Pilani WILP Viva Presentation",
+                title: "Proactive Server Monitoring & Alerts",
+                icon: "fa-server",
+                content: `
+                    <div style="text-align: center; margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 20px;">
+                        <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid var(--accent-primary); border-radius: 50px; padding: 8px 24px; color: var(--accent-primary); font-weight: 700; font-size: 0.9rem;">
+                            <i class="fa-solid fa-graduation-cap"></i> MTech Software Engineering Dissertation (SEMTZG628T)
+                        </div>
+                        <h1 style="font-size: 2.4rem; font-weight: 800; color: white; line-height: 1.2;">Proactive Server Monitoring & Alerts</h1>
+                        <p style="font-size: 1.1rem; color: var(--text-muted); max-width: 750px;">
+                            A Scalable, Real-Time Health & Anomaly Detection System built with Open-Source Technologies
+                        </p>
+                        <div class="grid-3" style="width: 100%; margin-top: 20px; text-align: left;">
+                            <div class="card card-accent">
+                                <span style="font-size:0.75rem; color:var(--accent-primary); font-weight:700;">STUDENT DETAILS</span>
+                                <strong style="color:white; font-size:1.05rem;">Shuvranshu Samal</strong>
+                                <span style="font-size:0.85rem; color:var(--text-muted);">ID: 2022MT70100</span>
+                                <span style="font-size:0.8rem; color:var(--text-muted);">BITS Pilani (WILP Division)</span>
+                            </div>
+                            <div class="card card-accent">
+                                <span style="font-size:0.75rem; color:var(--accent-secondary); font-weight:700;">SUPERVISOR & EXAMINER</span>
+                                <strong style="color:white; font-size:0.95rem;">Sunil Kumar Seth</strong>
+                                <span style="font-size:0.8rem; color:var(--text-muted);">Senior Specialist – Dev Lead</span>
+                                <strong style="color:white; font-size:0.95rem; margin-top:4px;">Bishnu Nr. Panigrahi</strong>
+                                <span style="font-size:0.8rem; color:var(--text-muted);">Senior Software Engineer – BA</span>
+                            </div>
+                            <div class="card card-accent">
+                                <span style="font-size:0.75rem; color:var(--accent-success); font-weight:700;">ORGANIZATION & PERIOD</span>
+                                <strong style="color:white; font-size:1.05rem;">LTM, Bhubaneswar</strong>
+                                <span style="font-size:0.85rem; color:var(--text-muted);">Duration: 4 Months</span>
+                                <span style="font-size:0.8rem; color:var(--text-muted);">Submission: July 2026</span>
+                            </div>
+                        </div>
+                    </div>
+                `,
+                notes: "Good morning respected members of the evaluation panel, faculty mentor, supervisor Mr. Sunil Kumar Seth, and additional examiner Mr. Bishnu Narayan Panigrahi. I am Shuvranshu Samal (ID: 2022MT70100), presenting my MTech Software Engineering dissertation titled 'Proactive Server Monitoring & Alerts', carried out at LTM Bhubaneswar."
+            },
+            {
+                id: 2,
+                category: "Introduction & Motivation",
+                title: "Background & Significance",
+                icon: "fa-chart-line",
+                content: `
+                    <div class="grid-2">
+                        <div class="card card-accent">
+                            <div class="card-title"><i class="fa-solid fa-network-wired"></i> The IT Infrastructure Challenge</div>
+                            <div class="card-text">
+                                Enterprise systems heavily rely on 24/7 server availability. Any degradation in CPU, RAM, or Disk performance directly affects business operations, customer trust, and financial stability.
+                            </div>
+                            <ul class="bullet-list" style="margin-top:10px;">
+                                <li><strong>Cost of Downtime:</strong> Modern businesses suffer thousands of dollars in losses per minute of unplanned outage.</li>
+                                <li><strong>Resource Bottlenecks:</strong> Undetected memory leaks and CPU spikes degrade server responsiveness.</li>
+                            </ul>
+                        </div>
+                        <div class="card card-success">
+                            <div class="card-title"><i class="fa-solid fa-lightbulb"></i> Motivation for Proactive Solution</div>
+                            <div class="card-text">
+                                Shift server management from <i>reactive firefighting</i> (reacting after crash) to <i>proactive intervention</i> (preventing crashes before impact).
+                            </div>
+                            <ul class="bullet-list" style="margin-top:10px;">
+                                <li><strong>Continuous Telemetry:</strong> Real-time monitoring of CPU, RAM, Disk, and Network.</li>
+                                <li><strong>Instant Alerts:</strong> Automated threshold alerts via Email & Dashboard.</li>
+                                <li><strong>Open-Source Accessibility:</strong> High-performance monitoring with zero licensing overhead for SMEs.</li>
+                            </ul>
+                        </div>
+                    </div>
+                `,
+                notes: "Servers are the backbone of modern enterprise infrastructure. However, traditional server management often acts reactively—fixing issues only after users report outages. The primary motivation of this dissertation is to build a lightweight, open-source proactive monitoring system that continuously tracks vital metrics and alerts administrators before critical failures occur."
+            },
+            {
+                id: 3,
+                category: "Problem Statement",
+                title: "Limitations of Existing Solutions",
+                icon: "fa-triangle-exclamation",
+                content: `
+                    <div class="grid-3">
+                        <div class="card card-warning">
+                            <div class="card-title"><i class="fa-solid fa-hand"></i> Manual Monitoring</div>
+                            <div class="card-text">
+                                Relying on human administrators to manually inspect server logs and resource usage.
+                            </div>
+                            <ul class="bullet-list" style="margin-top:8px;">
+                                <li>Time-consuming & tedious</li>
+                                <li>High human error risk</li>
+                                <li>Delayed issue detection</li>
+                            </ul>
+                        </div>
+                        <div class="card card-warning">
+                            <div class="card-title"><i class="fa-solid fa-clock"></i> Periodic Polling Scripts</div>
+                            <div class="card-text">
+                                Scheduled cron scripts running at fixed intervals (e.g. hourly check).
+                            </div>
+                            <ul class="bullet-list" style="margin-top:8px;">
+                                <li>Misses transient CPU spikes</li>
+                                <li>No instant alert pipeline</li>
+                                <li>Gaps between execution cycles</li>
+                            </ul>
+                        </div>
+                        <div class="card card-warning">
+                            <div class="card-title"><i class="fa-solid fa-coins"></i> Enterprise Tools (Nagios/Zabbix)</div>
+                            <div class="card-text">
+                                High-end commercial monitoring tools (Nagios, Zabbix, SolarWinds).
+                            </div>
+                            <ul class="bullet-list" style="margin-top:8px;">
+                                <li>Extremely costly licenses</li>
+                                <li>Complex configuration overhead</li>
+                                <li>Heavy system resource usage</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="card card-accent" style="margin-top:16px; background: rgba(56, 189, 248, 0.08);">
+                        <strong style="color:var(--accent-primary);">Core Problem Addressed:</strong>
+                        <span style="color:#e2e8f0; font-size:0.9rem;">Need for an agile, lightweight, open-source web application combining real-time metric tracking, customizable thresholds, zero license costs, and instant multi-channel alerting.</span>
+                    </div>
+                `,
+                notes: "In our analysis of existing monitoring methods, we identified three major gaps: manual monitoring is error-prone, periodic scripts miss real-time anomalies between runs, and commercial solutions like Nagios or SolarWinds are too complex and expensive for small to medium enterprises. Our project directly bridges this gap."
+            },
+            {
+                id: 4,
+                category: "Project Objectives",
+                title: "Primary Goals & Scope",
+                icon: "fa-bullseye",
+                content: `
+                    <div class="grid-2">
+                        <div class="card card-accent">
+                            <div class="card-title"><i class="fa-solid fa-list-check"></i> Key Project Objectives</div>
+                            <ul class="bullet-list">
+                                <li><strong>Continuous Monitoring:</strong> Real-time tracking of CPU usage, RAM utilization, Disk space, and Network throughput.</li>
+                                <li><strong>Instant Alert Engine:</strong> Automated trigger system notifying admins via Dashboard, Email (SMTP), and SMS upon threshold breach.</li>
+                                <li><strong>Reporting & Analytics:</strong> Historical metric trends, peak load analysis, and exportable reports (PDF/Excel).</li>
+                                <li><strong>Role-Based Access (RBAC):</strong> Secure multi-tier user authentication (Admin, Manager, Read-Only).</li>
+                            </ul>
+                        </div>
+                        <div class="card card-success">
+                            <div class="card-title"><i class="fa-solid fa-compass"></i> System Scope</div>
+                            <ul class="bullet-list">
+                                <li><strong>Target Environment:</strong> Small-to-Medium Enterprises (SMEs) and modular server clusters.</li>
+                                <li><strong>Tech Stack:</strong> PHP 8.2, MySQL, JavaScript, HTML5/CSS3, XAMPP / Apache, Bootstrap.</li>
+                                <li><strong>Scalability Target:</strong> Support multi-server node monitoring without degradation (<2s response).</li>
+                                <li><strong>Scope Boundaries:</strong> Direct server metric telemetry and API integrations (excludes proprietary 3rd-party SaaS dependencies).</li>
+                            </ul>
+                        </div>
+                    </div>
+                `,
+                notes: "The primary objectives of this project are six-fold: continuous telemetry, instant multi-channel alerting, proactive health insights, comprehensive PDF/Excel reporting, role-based access control, and high scalability at zero licensing cost."
+            },
+            {
+                id: 5,
+                category: "Literature Survey",
+                title: "Comparative Literature Matrix",
+                icon: "fa-book-open",
+                content: `
+                    <table class="presentation-table">
+                        <thead>
+                            <tr>
+                                <th>Author(s) & Year</th>
+                                <th>Research Title</th>
+                                <th>Methodology</th>
+                                <th>Key Findings</th>
+                                <th>Relevance to Our Project</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Islam et al. (2023)</strong></td>
+                                <td>Deep Learning IoT Remote Monitoring</td>
+                                <td>IoT sensors → Cloud → CNN + Attention Model</td>
+                                <td>Real-time anomaly detection & alerts</td>
+                                <td>Demonstrates cloud alert processing architecture</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Ahila et al. (2023)</strong></td>
+                                <td>AI IoMT Patient Health System</td>
+                                <td>IoMT sensors → Hybrid ResNet ML</td>
+                                <td>High anomaly classification accuracy</td>
+                                <td>Provides model for multi-tier metric ingestion</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Shukla, S. (2023)</strong></td>
+                                <td>Real-Time Data Streaming Analytics</td>
+                                <td>Data streaming → Continuous analytics</td>
+                                <td>Early detection via continuous processing</td>
+                                <td>Foundation for low-latency metric streaming</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Luis et al. (2025)</strong></td>
+                                <td>Intelligent Server Monitoring using ML</td>
+                                <td>CPU/RAM telemetry → SVM/Random Forest</td>
+                                <td>Minimizes server downtime with auto-response</td>
+                                <td><strong>Closest Benchmark:</strong> Directly aligns with our metric tracking & alert workflow</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                `,
+                notes: "Our literature survey reviewed recent work in IoT and server monitoring. Specifically, Luis et al. (2025) and Shukla (2023) established that real-time streaming of CPU, memory, and network metrics significantly reduces system downtime compared to traditional batch processing."
+            },
+            {
+                id: 6,
+                category: "Software Requirements Specification",
+                title: "SRS: Functional & Non-Functional",
+                icon: "fa-file-code",
+                content: `
+                    <div class="grid-2">
+                        <div class="card card-accent">
+                            <div class="card-title"><i class="fa-solid fa-cogs"></i> Functional Requirements</div>
+                            <ul class="bullet-list" style="font-size:0.85rem;">
+                                <li><strong>FR1 Real-Time Telemetry:</strong> Live metrics collection (CPU %, RAM MB, Disk GB, Network KB/s).</li>
+                                <li><strong>FR2 Alert Engine:</strong> Configurable warning (75%) & critical (90%) thresholds with email/SMS triggers.</li>
+                                <li><strong>FR3 Interactive Dashboard:</strong> Live visual charts (Chart.js), uptime gauges, and status cards.</li>
+                                <li><strong>FR4 Analytics & Export:</strong> Generate PDF & text performance reports for selected date ranges.</li>
+                                <li><strong>FR5 RBAC & User Management:</strong> Role permissions, secure login, password resets, and OTP verification.</li>
+                                <li><strong>FR6 System Backup & Audit:</strong> Automated DB backup management and security audit logging.</li>
+                            </ul>
+                        </div>
+                        <div class="card card-success">
+                            <div class="card-title"><i class="fa-solid fa-shield-halved"></i> Non-Functional Requirements</div>
+                            <ul class="bullet-list" style="font-size:0.85rem;">
+                                <li><strong>NFR1 Performance:</strong> Dashboard metric refresh < 2 seconds response time.</li>
+                                <li><strong>NFR2 Availability:</strong> Target system uptime of 99.9% with auto-reconnection.</li>
+                                <li><strong>NFR3 Security:</strong> Encrypted passwords (bcrypt/SHA256), session verification, SQL injection protection.</li>
+                                <li><strong>NFR4 Usability:</strong> Responsive layout supporting Desktop, Tablet, and Mobile (WCAG compliant).</li>
+                                <li><strong>NFR5 Maintainability:</strong> Modular PHP structure separating DB logic (` + "`db.php`" + `), auth (` + "`functions.php`" + `), and UI components.</li>
+                            </ul>
+                        </div>
+                    </div>
+                `,
+                notes: "The SRS defines both functional requirements—such as live metric polling, alert threshold evaluation, and report exports—and non-functional requirements including sub-2 second UI response times, 99.9% availability, and strict role-based access control."
+            },
+            {
+                id: 7,
+                category: "Feasibility Analysis",
+                title: "Technical, Economic & Operational Feasibility",
+                icon: "fa-scale-balanced",
+                content: `
+                    <div class="grid-3">
+                        <div class="card card-accent">
+                            <div class="card-title"><i class="fa-solid fa-microchip"></i> Technical Feasibility</div>
+                            <div class="card-text">
+                                Built using standard, industry-proven technologies (PHP 8, MySQL, JavaScript, HTML5/CSS3).
+                            </div>
+                            <ul class="bullet-list" style="margin-top:8px;">
+                                <li>Native OS metric collection</li>
+                                <li>Asynchronous AJAX updates</li>
+                                <li>Modular architecture</li>
+                                <li>Easy cloud deployment</li>
+                            </ul>
+                        </div>
+                        <div class="card card-success">
+                            <div class="card-title"><i class="fa-solid fa-wallet"></i> Economic Feasibility</div>
+                            <div class="card-text">
+                                Highly cost-effective solution with 100% open-source software stack.
+                            </div>
+                            <ul class="bullet-list" style="margin-top:8px;">
+                                <li>Zero software licensing cost</li>
+                                <li>No expensive proprietary hardware</li>
+                                <li>Low operational overhead</li>
+                                <li>High ROI for SMEs</li>
+                            </ul>
+                        </div>
+                        <div class="card card-warning">
+                            <div class="card-title"><i class="fa-solid fa-user-gear"></i> Operational Feasibility</div>
+                            <div class="card-text">
+                                Designed for seamless adoption by IT administrators with minimal training.
+                            </div>
+                            <ul class="bullet-list" style="margin-top:8px;">
+                                <li>Intuitive web dashboard</li>
+                                <li>Automated alert dispatches</li>
+                                <li>Integrates with ERP/CRM</li>
+                                <li>Smooth deployment flow</li>
+                            </ul>
+                        </div>
+                    </div>
+                `,
+                notes: "Our feasibility study confirms all three pillars: Technically feasible using PHP/MySQL/JS stack; Economically viable due to zero licensing cost; and Operationally seamless with an intuitive UI requiring virtually zero administrator training."
+            },
+            {
+                id: 8,
+                category: "System Architecture",
+                title: "Multi-Tier System Architecture",
+                icon: "fa-sitemap",
+                content: `
+                    <div class="grid-2">
+                        <div class="card card-accent">
+                            <div class="card-title"><i class="fa-solid fa-layer-group"></i> Architectural Layers</div>
+                            <div style="display:flex; flex-direction:column; gap:10px; margin-top:6px;">
+                                <div style="background:rgba(56,189,248,0.15); border:1px solid var(--accent-primary); padding:10px; border-radius:8px;">
+                                    <strong style="color:var(--accent-primary);">1. Presentation Layer (Front-End)</strong>
+                                    <p style="font-size:0.8rem; color:#cbd5e1;">HTML5, CSS3, JavaScript, Bootstrap, Chart.js live charts, responsive UI.</p>
+                                </div>
+                                <div style="background:rgba(129,140,248,0.15); border:1px solid var(--accent-secondary); padding:10px; border-radius:8px;">
+                                    <strong style="color:var(--accent-secondary);">2. Business Logic Layer (PHP Backend)</strong>
+                                    <p style="font-size:0.8rem; color:#cbd5e1;">Metric parsing, alert evaluation, SMTP mailer, RBAC, AI assistant logic.</p>
+                                </div>
+                                <div style="background:rgba(52,211,153,0.15); border:1px solid var(--accent-success); padding:10px; border-radius:8px;">
+                                    <strong style="color:var(--accent-success);">3. Data Layer (MySQL Database)</strong>
+                                    <p style="font-size:0.8rem; color:#cbd5e1;">Stores user auth, real-time metric logs, alert history, audit trails.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card card-success">
+                            <div class="card-title"><i class="fa-solid fa-cloud-nodes"></i> Cloud & API Integrations</div>
+                            <ul class="bullet-list" style="font-size:0.85rem;">
+                                <li><strong>Cloud Telemetry:</strong> Deployable on AWS EC2, GCP, or local XAMPP servers.</li>
+                                <li><strong>External REST APIs:</strong> REST endpoints exposing metric data to Grafana & ERP tools (` + "`grafana.php`" + `).</li>
+                                <li><strong>SMTP Mailer & SMS:</strong> Asynchronous mail notification dispatcher (` + "`smtp_mailer.php`" + `).</li>
+                                <li><strong>Security Layer:</strong> Session guards, OTP verification (` + "`verify_otp.php`" + `), and RBAC filters.</li>
+                            </ul>
+                        </div>
+                    </div>
+                `,
+                notes: "The architecture follows a classic multi-tier paradigm. The front-end renders real-time data using HTML5/Bootstrap/Chart.js; the middle-tier PHP business logic processes metrics and evaluates alert rules; and the back-end MySQL database handles structured data persistence."
+            },
+            {
+                id: 9,
+                category: "System Design",
+                title: "Data Flow & Alerting Pipeline",
+                icon: "fa-diagram-project",
+                content: `
+                    <div style="display:flex; flex-direction:column; gap:16px;">
+                        <div class="grid-4">
+                            <div class="card card-accent" style="text-align:center;">
+                                <i class="fa-solid fa-microchip" style="font-size:1.8rem; color:var(--accent-primary); margin-bottom:6px;"></i>
+                                <strong style="color:white; font-size:0.85rem;">1. Data Collection</strong>
+                                <span style="font-size:0.75rem; color:var(--text-muted);">Agents track CPU, RAM, Disk & Network</span>
+                            </div>
+                            <div class="card card-accent" style="text-align:center;">
+                                <i class="fa-solid fa-filter" style="font-size:1.8rem; color:var(--accent-secondary); margin-bottom:6px;"></i>
+                                <strong style="color:white; font-size:0.85rem;">2. Processing & Validation</strong>
+                                <span style="font-size:0.75rem; color:var(--text-muted);">Sanitizes & parses incoming data</span>
+                            </div>
+                            <div class="card card-warning" style="text-align:center;">
+                                <i class="fa-solid fa-bell" style="font-size:1.8rem; color:var(--accent-warning); margin-bottom:6px;"></i>
+                                <strong style="color:white; font-size:0.85rem;">3. Threshold Check</strong>
+                                <span style="font-size:0.75rem; color:var(--text-muted);">Compares against set limits</span>
+                            </div>
+                            <div class="card card-success" style="text-align:center;">
+                                <i class="fa-solid fa-desktop" style="font-size:1.8rem; color:var(--accent-success); margin-bottom:6px;"></i>
+                                <strong style="color:white; font-size:0.85rem;">4. Alert & Display</strong>
+                                <span style="font-size:0.75rem; color:var(--text-muted);">Dashboard banner + Email/SMS</span>
+                            </div>
+                        </div>
+
+                        <div class="card card-accent" style="background: rgba(15, 23, 42, 0.8);">
+                            <div class="card-title"><i class="fa-solid fa-arrows-spin"></i> Sequence of System Operations</div>
+                            <ol style="margin-left: 20px; font-size:0.85rem; color:#cbd5e1; line-height:1.6;">
+                                <li><strong>Initialization:</strong> Load configuration settings, establish MySQL DB connection, initialize metric collection timers.</li>
+                                <li><strong>Metric Ingestion:</strong> Collect hardware metrics via system calls (` + "`cpu_load.php`" + `, ` + "`memory_usage.php`" + `, ` + "`disk_usage.php`" + `).</li>
+                                <li><strong>Rule Evaluation:</strong> Check if CPU > 80% or Memory > 85%. If exceeded, generate alert log (` + "`check_alerts.php`" + `).</li>
+                                <li><strong>Notification Dispatch:</strong> Send real-time SSE / AJAX alert push to UI dashboard and send SMTP email.</li>
+                                <li><strong>Persistence & Audit:</strong> Log metrics to DB (` + "`db.php`" + `) for historical reporting and audit inspection.</li>
+                            </ol>
+                        </div>
+                    </div>
+                `,
+                notes: "This flow diagram illustrates the end-to-end telemetry lifecycle: telemetry agents collect server data, the backend validates values and compares them against warning/critical thresholds, triggering instant alert dispatches and updating the live dashboard."
+            },
+            {
+                id: 10,
+                category: "Implementation",
+                title: "Codebase & Key Modules",
+                icon: "fa-code",
+                content: `
+                    <div class="grid-3">
+                        <div class="card card-accent">
+                            <div class="card-title"><i class="fa-solid fa-gauge-high"></i> Core Telemetry Modules</div>
+                            <ul class="bullet-list" style="font-size:0.8rem;">
+                                <li><span class="metric-badge">dashboard.php</span> Main executive monitoring portal</li>
+                                <li><span class="metric-badge">cpu_load.php</span> Real-time CPU core load tracker</li>
+                                <li><span class="metric-badge">memory_usage.php</span> RAM allocation & swap monitoring</li>
+                                <li><span class="metric-badge">disk_usage.php</span> Partition capacity & I/O usage</li>
+                                <li><span class="metric-badge">network_info.php</span> Bandwidth & interface statistics</li>
+                            </ul>
+                        </div>
+                        <div class="card card-success">
+                            <div class="card-title"><i class="fa-solid fa-bell"></i> Alerting & Security Engine</div>
+                            <ul class="bullet-list" style="font-size:0.8rem;">
+                                <li><span class="metric-badge">check_alerts.php</span> Threshold evaluator engine</li>
+                                <li><span class="metric-badge">real_time_alerts.php</span> Live SSE / AJAX alert banner</li>
+                                <li><span class="metric-badge">security_logs.php</span> Audit trails & access logging</li>
+                                <li><span class="metric-badge">verify_otp.php</span> Two-factor authentication & OTP</li>
+                                <li><span class="metric-badge">backup_management.php</span> DB snapshot & restore manager</li>
+                            </ul>
+                        </div>
+                        <div class="card card-warning">
+                            <div class="card-title"><i class="fa-solid fa-robot"></i> Analytics & AI Assistant</div>
+                            <ul class="bullet-list" style="font-size:0.8rem;">
+                                <li><span class="metric-badge">ai_assistant.php</span> AI-powered troubleshooting advice</li>
+                                <li><span class="metric-badge">reports.php</span> PDF & Excel historical report builder</li>
+                                <li><span class="metric-badge">grafana.php</span> Endpoint bridge for Grafana charts</li>
+                                <li><span class="metric-badge">uptime.php</span> High-availability SLA tracker</li>
+                                <li><span class="metric-badge">server_management.php</span> Multi-server node registry</li>
+                            </ul>
+                        </div>
+                    </div>
+                `,
+                notes: "The implemented codebase comprises over 50 structured files. Key files include `dashboard.php` for live telemetry, `check_alerts.php` for evaluating metric thresholds, `ai_assistant.php` for intelligent troubleshooting, and `reports.php` for exporting detailed server health analytics."
+            },
+            {
+                id: 11,
+                category: "Testing & Quality Assurance",
+                title: "Testing Methodology & Results",
+                icon: "fa-vial-circle-check",
+                content: `
+                    <div class="grid-2">
+                        <div class="card card-accent">
+                            <div class="card-title"><i class="fa-solid fa-flask"></i> Testing Strategies Employed</div>
+                            <ul class="bullet-list" style="font-size:0.85rem;">
+                                <li><strong>Unit Testing:</strong> Tested individual functions (` + "`cpu_load.php`" + `, ` + "`functions.php`" + `) in isolation to verify data parsing accuracy.</li>
+                                <li><strong>Integration Testing:</strong> Verified seamless data flow between telemetry collector, MySQL DB (` + "`db.php`" + `), and alert engine.</li>
+                                <li><strong>System Testing:</strong> Validated overall functionality against all SRS specifications.</li>
+                                <li><strong>User Acceptance Testing (UAT):</strong> Deployed in simulated production; evaluated by system administrators.</li>
+                            </ul>
+                        </div>
+                        <div class="card card-warning">
+                            <div class="card-title"><i class="fa-solid fa-bug-slash"></i> Key Issues Identified & Resolved</div>
+                            <div style="display:flex; flex-direction:column; gap:10px; margin-top:6px; font-size:0.8rem;">
+                                <div style="background:rgba(248,113,113,0.1); border-left:3px solid var(--accent-danger); padding:8px; border-radius:4px;">
+                                    <strong style="color:var(--accent-danger);">Issue 1: Data Synchronization Lag</strong>
+                                    <p style="color:#cbd5e1;">Delay between collection & processing during high load. <br><strong style="color:var(--accent-success);">Solution:</strong> Optimized DB queries and indexed metric timestamps.</p>
+                                </div>
+                                <div style="background:rgba(251,191,36,0.1); border-left:3px solid var(--accent-warning); padding:8px; border-radius:4px;">
+                                    <strong style="color:var(--accent-warning);">Issue 2: UI Responsiveness Under Heavy Reporting</strong>
+                                    <p style="color:#cbd5e1;">UI rendered slowly when fetching massive logs. <br><strong style="color:var(--accent-success);">Solution:</strong> Added paginated fetching & asynchronous AJAX rendering.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `,
+                notes: "Our rigorous QA process covered Unit, Integration, System, and UAT testing. During integration testing, we resolved a data synchronization lag by optimizing database query indexing, and fixed UI sluggishness during large report generation by implementing paginated AJAX calls."
+            },
+            {
+                id: 12,
+                category: "Test Execution Results",
+                title: "Test Cases & Validation Matrix",
+                icon: "fa-list-check",
+                content: `
+                    <table class="presentation-table" style="font-size:0.8rem;">
+                        <thead>
+                            <tr>
+                                <th>Test ID</th>
+                                <th>Description</th>
+                                <th>Expected Result</th>
+                                <th>Actual Result</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>TC001</strong></td>
+                                <td>Login with valid credentials</td>
+                                <td>User logs in successfully</td>
+                                <td>User logged in & redirected</td>
+                                <td><span class="badge-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>TC002</strong></td>
+                                <td>Login with invalid credentials</td>
+                                <td>Show error message</td>
+                                <td>Failed attempt with correct error</td>
+                                <td><span class="badge-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>TC003</strong></td>
+                                <td>Real-time metric data update</td>
+                                <td>Dashboard updates dynamically</td>
+                                <td>Live charts render updated metrics</td>
+                                <td><span class="badge-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>TC004</strong></td>
+                                <td>CPU threshold breach alert</td>
+                                <td>Trigger alert when CPU > limit</td>
+                                <td>Alert banner & email triggered</td>
+                                <td><span class="badge-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>TC005</strong></td>
+                                <td>Validate alert config changes</td>
+                                <td>Save & apply new thresholds</td>
+                                <td>Thresholds updated in DB</td>
+                                <td><span class="badge-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>TC006</strong></td>
+                                <td>Generate 24h performance report</td>
+                                <td>Generate report with valid data</td>
+                                <td>Report generated accurately</td>
+                                <td><span class="badge-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>TC007</strong></td>
+                                <td>Extreme high data load stress</td>
+                                <td>Maintain stability under load</td>
+                                <td>Deferred to future benchmark</td>
+                                <td><span class="badge-descoped">DE-SCOPED</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>TC008</strong></td>
+                                <td>Validate User Management (Add User)</td>
+                                <td>New user added with role</td>
+                                <td>User created & authenticated</td>
+                                <td><span class="badge-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>TC009</strong></td>
+                                <td>Data retention after re-login</td>
+                                <td>Session & data persist</td>
+                                <td>Data persists accurately</td>
+                                <td><span class="badge-pass">PASS</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>TC010</strong></td>
+                                <td>Export report functionality</td>
+                                <td>Export report to text/PDF</td>
+                                <td>File exported successfully</td>
+                                <td><span class="badge-pass">PASS</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                `,
+                notes: "This matrix highlights the formal test execution results. 9 out of 10 primary test cases passed with flying colors across authentication, live dashboard updates, threshold alerting, user management, and report exports. TC007 (extreme load stress test) was de-scoped for future cloud scale testing."
+            },
+            {
+                id: 13,
+                category: "Results & Impact",
+                title: "Key Findings & Business Value",
+                icon: "fa-trophy",
+                content: `
+                    <div class="grid-3">
+                        <div class="card card-accent">
+                            <div class="card-title"><i class="fa-solid fa-clock-fast"></i> Rapid Alert Dispatch</div>
+                            <div class="card-text">
+                                Reduced mean time to detect (MTTD) metric anomalies to under <strong>2 seconds</strong>, enabling immediate intervention.
+                            </div>
+                        </div>
+                        <div class="card card-success">
+                            <div class="card-title"><i class="fa-solid fa-down-long"></i> Zero-Downtime Prevention</div>
+                            <div class="card-text">
+                                Early warnings for CPU & Memory bottlenecks prevented severe server crashes in simulated production runs.
+                            </div>
+                        </div>
+                        <div class="card card-warning">
+                            <div class="card-title"><i class="fa-solid fa-hand-holding-dollar"></i> Substantial Cost Savings</div>
+                            <div class="card-text">
+                                Saved 100% on software licensing fees by leveraging PHP, MySQL, Apache, and open-source JS chart libraries.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card card-accent" style="margin-top:20px; background: rgba(129, 140, 248, 0.08);">
+                        <strong style="color:var(--accent-secondary); font-size:1rem;"><i class="fa-solid fa-briefcase"></i> Organizational Value for LTM Bhubaneswar:</strong>
+                        <p style="color:#e2e8f0; font-size:0.9rem; margin-top:6px; line-height:1.5;">
+                            Provides an enterprise-ready internal monitoring tool that equips system administrators with real-time health visibility, AI-driven troubleshooting assistance, automated database backup management, and full compliance reporting.
+                        </p>
+                    </div>
+                `,
+                notes: "The key results demonstrate immense practical value: anomaly detection speed under 2 seconds, proactive crash prevention, 100% savings on commercial license costs, and empowering administrators with an AI-assisted management portal at LTM Bhubaneswar."
+            },
+            {
+                id: 14,
+                category: "Future Enhancements",
+                title: "Roadmap for Future Work",
+                icon: "fa-rocket",
+                content: `
+                    <div class="grid-2">
+                        <div class="card card-accent">
+                            <div class="card-title"><i class="fa-solid fa-brain"></i> Advanced Machine Learning</div>
+                            <div class="card-text">
+                                Implement ML predictive algorithms (Random Forest / ARIMA) to forecast potential server failures 24-48 hours before occurrence based on historical patterns.
+                            </div>
+                        </div>
+                        <div class="card card-success">
+                            <div class="card-title"><i class="fa-solid fa-mobile-screen-button"></i> Native Mobile Application</div>
+                            <div class="card-text">
+                                Develop iOS and Android companion apps with push notifications for system administrators to manage alerts on the go.
+                            </div>
+                        </div>
+                        <div class="card card-warning">
+                            <div class="card-title"><i class="fa-solid fa-plug"></i> Ecosystem Integrations</div>
+                            <div class="card-text">
+                                Expand webhook integration capabilities to include Slack, Microsoft Teams, PagerDuty, and ServiceNow.
+                            </div>
+                        </div>
+                        <div class="card card-accent">
+                            <div class="card-title"><i class="fa-solid fa-lock"></i> Hardened Security Features</div>
+                            <div class="card-text">
+                                Enforce Multi-Factor Authentication (MFA), hardware token keys, and end-to-end metric payload encryption.
+                            </div>
+                        </div>
+                    </div>
+                `,
+                notes: "Looking ahead, future work will focus on integrating predictive Machine Learning models to forecast server issues before they happen, building a native mobile app for push notifications, expanding third-party integrations like Slack/PagerDuty, and adding Multi-Factor Authentication."
+            },
+            {
+                id: 15,
+                category: "Conclusion & Defense",
+                title: "Conclusion & Q&A Session",
+                icon: "fa-circle-check",
+                content: `
+                    <div style="text-align: center; margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 20px;">
+                        <div style="background: rgba(52, 211, 153, 0.15); border: 1px solid var(--accent-success); border-radius: 50px; padding: 8px 24px; color: var(--accent-success); font-weight: 700; font-size: 0.9rem;">
+                            <i class="fa-solid fa-check"></i> Project Successfully Completed
+                        </div>
+                        <h2 style="font-size: 2.2rem; font-weight: 800; color: white;">Thank You!</h2>
+                        <p style="font-size: 1.05rem; color: var(--text-muted); max-width: 700px;">
+                            The <strong>Proactive Server Monitoring & Alerts</strong> system fulfills all requirements of the MTech Software Engineering dissertation, delivering a robust, cost-effective, and scalable solution.
+                        </p>
+                        <div class="card card-accent" style="width: 100%; max-width: 750px; text-align: center; background: rgba(56, 189, 248, 0.1); border-color: var(--accent-primary);">
+                            <strong style="color:var(--accent-primary); font-size:1.1rem;"><i class="fa-solid fa-comments"></i> Ready for Questions & Discussion</strong>
+                            <p style="font-size:0.9rem; color:#e2e8f0; margin-top:6px;">
+                                Open for questions from Supervisor <strong>Sunil Kumar Seth</strong>, Additional Examiner <strong>Bishnu Nr. Panigrahi</strong>, and the BITS Pilani evaluation panel.
+                            </p>
+                        </div>
+                    </div>
+                `,
+                notes: "In conclusion, the 'Proactive Server Monitoring & Alerts' project successfully achieves all target objectives of the MTech Software Engineering degree program. Thank you for your time and guidance. I am now ready for your questions and discussion."
+            }
+        ];
+
+        let currentSlideIndex = 0;
+
+        function renderSlide(index) {
+            const slide = slidesData[index];
+            const container = document.getElementById("slide-container");
+
+            container.innerHTML = `
+                <div class="slide-header">
+                    <h2><i class="fa-solid ${slide.icon}"></i> ${slide.title}</h2>
+                    <span class="slide-category">${slide.category}</span>
+                </div>
+                <div class="slide-body">
+                    ${slide.content}
+                </div>
+                <div class="slide-footer">
+                    <div class="footer-left">
+                        <span class="footer-logo">BITS Pilani WILP | LTM Bhubaneswar</span>
+                        <span>• Shuvranshu Samal (2022MT70100)</span>
+                    </div>
+                    <div>Proactive Server Monitoring & Alerts</div>
+                </div>
+            `;
+
+            // Update Progress & Counter
+            document.getElementById("slide-counter").innerText = `Slide ${index + 1} / ${slidesData.length}`;
+            const progressPercent = ((index + 1) / slidesData.length) * 100;
+            document.getElementById("progress-fill").style.width = `${progressPercent}%`;
+
+            // Update Speaker Notes
+            document.getElementById("notes-content").innerText = slide.notes;
+
+            // Highlight Active Sidebar Item
+            updateSidebarActive(index);
+        }
+
+        function buildSidebar() {
+            const sidebar = document.getElementById("sidebar");
+            sidebar.innerHTML = "";
+
+            slidesData.forEach((slide, idx) => {
+                const card = document.createElement("div");
+                card.className = `thumb-card ${idx === currentSlideIndex ? 'active' : ''}`;
+                card.onclick = () => goToSlide(idx);
+                card.innerHTML = `
+                    <span class="thumb-num">Slide ${slide.id}</span>
+                    <span class="thumb-title">${slide.title}</span>
+                `;
+                sidebar.appendChild(card);
+            });
+        }
+
+        function updateSidebarActive(index) {
+            const cards = document.querySelectorAll(".thumb-card");
+            cards.forEach((card, idx) => {
+                if (idx === index) {
+                    card.classList.add("active");
+                    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                } else {
+                    card.classList.remove("active");
+                }
+            });
+        }
+
+        function prevSlide() {
+            if (currentSlideIndex > 0) {
+                currentSlideIndex--;
+                renderSlide(currentSlideIndex);
+            }
+        }
+
+        function nextSlide() {
+            if (currentSlideIndex < slidesData.length - 1) {
+                currentSlideIndex++;
+                renderSlide(currentSlideIndex);
+            }
+        }
+
+        function goToSlide(index) {
+            currentSlideIndex = index;
+            renderSlide(currentSlideIndex);
+        }
+
+        function toggleSidebar() {
+            document.getElementById("sidebar").classList.toggle("collapsed");
+        }
+
+        function toggleNotes() {
+            document.getElementById("notes-panel").classList.toggle("open");
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        // Keyboard Controls
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
+                nextSlide();
+            } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+                prevSlide();
+            } else if (e.key.toLowerCase() === "n") {
+                toggleNotes();
+            } else if (e.key.toLowerCase() === "f") {
+                toggleFullScreen();
+            } else if (e.key === "Home") {
+                goToSlide(0);
+            } else if (e.key === "End") {
+                goToSlide(slidesData.length - 1);
+            }
+        });
+
+        // Helper to get formatted bullet points for PPTX
+        function getSlideBullets(id) {
+            switch(id) {
+                case 2:
+                    return [
+                        { text: "THE IT INFRASTRUCTURE CHALLENGE", options: { bold: true, color: "38BDF8", fontSize: 13 } },
+                        { text: "• Enterprise systems heavily rely on 24/7 server availability.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Cost of Downtime: Modern businesses suffer thousands of dollars per minute of outage.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Undetected memory leaks and CPU spikes degrade server responsiveness.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "\nMOTIVATION FOR PROACTIVE SOLUTION", options: { bold: true, color: "34D399", fontSize: 13 } },
+                        { text: "• Shift from reactive firefighting (fixing crashes) to proactive intervention.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Continuous real-time monitoring of CPU, RAM, Disk, and Network.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Instant automated threshold alerts via Email & Dashboard at zero licensing cost.", options: { fontSize: 11, color: "CBD5E1" } }
+                    ];
+                case 3:
+                    return [
+                        { text: "LIMITATIONS OF EXISTING SOLUTIONS", options: { bold: true, color: "FBBF24", fontSize: 13 } },
+                        { text: "1. Manual Monitoring: Time-consuming, tedious, high human error risk, delayed detection.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "2. Periodic Polling Scripts: Misses transient CPU spikes between execution cycles, no instant alerts.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "3. Enterprise Commercial Tools (Nagios/Zabbix/SolarWinds): Extremely costly licenses, complex config, heavy resource usage.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "\nCORE PROBLEM ADDRESSED", options: { bold: true, color: "38BDF8", fontSize: 13 } },
+                        { text: "• Need for an agile, lightweight, open-source web application combining real-time metric tracking, customizable thresholds, zero license costs, and instant multi-channel alerting.", options: { fontSize: 11, color: "CBD5E1" } }
+                    ];
+                case 4:
+                    return [
+                        { text: "KEY PROJECT OBJECTIVES", options: { bold: true, color: "38BDF8", fontSize: 13 } },
+                        { text: "• Continuous Monitoring: Real-time tracking of CPU, RAM, Disk space, and Network.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Instant Alert Engine: Multi-channel triggers (Dashboard, Email, SMS) on threshold breach.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Comprehensive Reporting: Historical trends, peak usage analysis, PDF/Excel export.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Role-Based Access Control (RBAC): Multi-tier permissions (Admin, Manager, Read-Only).", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "\nSYSTEM SCOPE & ENVIRONMENT", options: { bold: true, color: "34D399", fontSize: 13 } },
+                        { text: "• Target: SMEs & modular server clusters | Stack: PHP 8.2, MySQL, JavaScript, Bootstrap.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Performance: Sub-2 second response time without performance degradation.", options: { fontSize: 11, color: "CBD5E1" } }
+                    ];
+                case 6:
+                    return [
+                        { text: "FUNCTIONAL REQUIREMENTS (FR1 - FR6)", options: { bold: true, color: "38BDF8", fontSize: 13 } },
+                        { text: "• FR1 Real-Time Telemetry: Live metrics (CPU %, RAM MB, Disk GB, Network KB/s).", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• FR2 Alert Engine: Configurable warning (75%) & critical (90%) thresholds with email/SMS.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• FR3 Interactive Dashboard: Live visual charts (Chart.js), uptime gauges, status cards.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• FR4 Analytics & Export: PDF and text performance reports for selected date ranges.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• FR5 RBAC & User Management: Role permissions, password reset, OTP verification.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• FR6 System Backup & Audit: Automated DB snapshot management & security audit trails.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "\nNON-FUNCTIONAL REQUIREMENTS (NFR1 - NFR5)", options: { bold: true, color: "34D399", fontSize: 13 } },
+                        { text: "• NFR1 Performance: < 2 seconds metric refresh response time.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• NFR2 Availability: 99.9% target system uptime with auto-reconnection.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• NFR3 Security: Bcrypt/SHA256 password encryption, session guards, SQLi protection.", options: { fontSize: 11, color: "CBD5E1" } }
+                    ];
+                case 7:
+                    return [
+                        { text: "TECHNICAL FEASIBILITY", options: { bold: true, color: "38BDF8", fontSize: 13 } },
+                        { text: "• Industry-proven stack: PHP 8.2, MySQL, JavaScript, HTML5/CSS3, XAMPP/Apache.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Native OS metric collection with lightweight asynchronous AJAX polling.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "\nECONOMIC FEASIBILITY", options: { bold: true, color: "34D399", fontSize: 13 } },
+                        { text: "• 100% open-source software stack with zero commercial licensing cost.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Eliminates need for expensive proprietary hardware or SaaS subscriptions.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "\nOPERATIONAL FEASIBILITY", options: { bold: true, color: "FBBF24", fontSize: 13 } },
+                        { text: "• Intuitive executive web dashboard requires zero administrator training.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Seamless integration with existing IT management tools and ERP/CRM systems.", options: { fontSize: 11, color: "CBD5E1" } }
+                    ];
+                case 8:
+                    return [
+                        { text: "MULTI-TIER ARCHITECTURE LAYERS", options: { bold: true, color: "38BDF8", fontSize: 13 } },
+                        { text: "1. Presentation Layer (Front-End): HTML5, CSS3, JavaScript, Bootstrap, Chart.js live charts.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "2. Business Logic Layer (PHP Backend): Metric parsing, threshold evaluator, SMTP mailer, RBAC, AI assistant.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "3. Data Layer (MySQL Database): Stores user auth, real-time metric logs, alert history, audit trails.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "\nCLOUD & API INTEGRATIONS", options: { bold: true, color: "818CF8", fontSize: 13 } },
+                        { text: "• Deployable on AWS EC2, GCP, or local XAMPP web servers.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• REST API endpoints for Grafana integration (grafana.php).", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Asynchronous SMTP email dispatcher (smtp_mailer.php) and 2FA OTP (verify_otp.php).", options: { fontSize: 11, color: "CBD5E1" } }
+                    ];
+                case 9:
+                    return [
+                        { text: "DATA FLOW & ALERTING PIPELINE", options: { bold: true, color: "38BDF8", fontSize: 13 } },
+                        { text: "1. Data Collection: Background agents collect CPU, RAM, Disk, and Network stats.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "2. Data Processing & Validation: PHP middle-layer validates and sanitizes incoming data.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "3. Threshold Evaluation: Compares metrics against warning (75%) and critical (90%) limits.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "4. Alert & Display: Triggers live dashboard alert banner, SMTP email, and SMS notifications.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "\nSYSTEM OPERATION SEQUENCE", options: { bold: true, color: "34D399", fontSize: 13 } },
+                        { text: "Initialization -> Metric Ingestion -> Rule Evaluation -> Notification Dispatch -> DB Persistence.", options: { fontSize: 11, color: "CBD5E1" } }
+                    ];
+                case 10:
+                    return [
+                        { text: "CORE TELEMETRY MODULES", options: { bold: true, color: "38BDF8", fontSize: 13 } },
+                        { text: "• dashboard.php - Main executive monitoring portal", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• cpu_load.php - Real-time CPU core load tracker", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• memory_usage.php - RAM allocation & swap monitoring", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• disk_usage.php - Partition capacity & I/O usage", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• network_info.php - Bandwidth & interface statistics", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "\nALERTING & SECURITY ENGINE", options: { bold: true, color: "34D399", fontSize: 13 } },
+                        { text: "• check_alerts.php - Threshold evaluator engine", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• real_time_alerts.php - Live SSE / AJAX alert banners", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• security_logs.php - Audit trails & access logging", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• verify_otp.php & backup_management.php - Two-factor auth & DB snapshots", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "\nANALYTICS & AI ASSISTANT", options: { bold: true, color: "FBBF24", fontSize: 13 } },
+                        { text: "• ai_assistant.php - AI troubleshooting | reports.php - PDF/Text historical report builder", options: { fontSize: 11, color: "CBD5E1" } }
+                    ];
+                case 11:
+                    return [
+                        { text: "TESTING STRATEGIES EMPLOYED", options: { bold: true, color: "38BDF8", fontSize: 13 } },
+                        { text: "• Unit Testing: Tested individual modules (cpu_load.php, functions.php) in isolation.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Integration Testing: Verified data flow between telemetry collector, MySQL, and alert engine.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• System Testing: Validated total system functionality against SRS specifications.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• User Acceptance Testing (UAT): Evaluated by system administrators in simulated production.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "\nKEY ISSUES IDENTIFIED & RESOLVED", options: { bold: true, color: "F87171", fontSize: 13 } },
+                        { text: "• Issue 1 (Data Sync Lag): Solved by optimizing DB query indexing and metric timestamping.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Issue 2 (UI Responsiveness): Solved by adding paginated fetching & asynchronous AJAX rendering.", options: { fontSize: 11, color: "CBD5E1" } }
+                    ];
+                case 13:
+                    return [
+                        { text: "KEY FINDINGS & RESULTS", options: { bold: true, color: "38BDF8", fontSize: 13 } },
+                        { text: "• Rapid Alert Dispatch: Reduced mean time to detect (MTTD) metric anomalies to < 2 seconds.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Zero-Downtime Prevention: Early warnings for CPU & Memory bottlenecks prevented severe server crashes.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "• Substantial Cost Savings: Saved 100% on software licensing fees using PHP, MySQL, and open-source libraries.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "\nORGANIZATIONAL VALUE FOR LTM BHUBANESWAR", options: { bold: true, color: "818CF8", fontSize: 13 } },
+                        { text: "• Enterprise-ready internal monitoring tool equipping system administrators with real-time health visibility, AI-driven troubleshooting assistance, automated database backup management, and full compliance reporting.", options: { fontSize: 11, color: "CBD5E1" } }
+                    ];
+                case 14:
+                    return [
+                        { text: "ROADMAP FOR FUTURE ENHANCEMENTS", options: { bold: true, color: "38BDF8", fontSize: 13 } },
+                        { text: "1. Advanced Machine Learning: Implement ML algorithms (Random Forest / ARIMA) to forecast potential server failures 24-48 hours in advance.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "2. Native Mobile Application: Develop iOS and Android companion apps with push notifications for administrators on the go.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "3. Ecosystem Integrations: Expand webhooks to Slack, Microsoft Teams, PagerDuty, and ServiceNow.", options: { fontSize: 11, color: "CBD5E1" } },
+                        { text: "4. Hardened Security Features: Enforce Multi-Factor Authentication (MFA), hardware token keys, and end-to-end payload encryption.", options: { fontSize: 11, color: "CBD5E1" } }
+                    ];
+                case 15:
+                    return [
+                        { text: "DISSERTATION CONCLUSION", options: { bold: true, color: "34D399", fontSize: 14 } },
+                        { text: "• The Proactive Server Monitoring & Alerts system successfully fulfills all academic requirements of the MTech Software Engineering dissertation at BITS Pilani (WILP Division).", options: { fontSize: 12, color: "CBD5E1" } },
+                        { text: "• Delivers a robust, scalable, real-time server health monitoring and alert platform at zero licensing cost.", options: { fontSize: 12, color: "CBD5E1" } },
+                        { text: "\nTHANK YOU & VIVA DEFENSE DISCUSSION", options: { bold: true, color: "38BDF8", fontSize: 14 } },
+                        { text: "• Open for questions from Supervisor Sunil Kumar Seth, Examiner Bishnu Nr. Panigrahi, and the evaluation panel.", options: { fontSize: 12, color: "CBD5E1" } }
+                    ];
+                default:
+                    return [{ text: "Slide content overview...", options: { fontSize: 12, color: "CBD5E1" } }];
+            }
+        }
+
+        // PPTX Export Functionality using PptxGenJS (Clean OpenXML output without repair errors)
+        function exportToPPTX() {
+            let pptx = new PptxGenJS();
+            pptx.layout = 'LAYOUT_16x9'; // Standard 10 x 5.625 inches layout
+            pptx.author = 'Shuvranshu Samal';
+            pptx.company = 'BITS Pilani WILP & LTM Bhubaneswar';
+            pptx.title = 'Proactive Server Monitoring & Alerts - Viva Presentation';
+
+            slidesData.forEach((s) => {
+                let slide = pptx.addSlide();
+                
+                // Solid Dark Background
+                slide.background = { color: '0F172A' };
+
+                // Top Category Tag
+                slide.addText(s.category.toUpperCase(), {
+                    x: 0.6, y: 0.4, w: 6.0, h: 0.3,
+                    fontSize: 9, bold: true, color: '818CF8', fontFace: 'Arial'
+                });
+
+                // Main Slide Title
+                slide.addText(s.title, {
+                    x: 0.6, y: 0.7, w: 12.0, h: 0.6,
+                    fontSize: 22, bold: true, color: '38BDF8', fontFace: 'Arial'
+                });
+
+                // Header Separator Line (Using Rectangle with 0.02 inch height to prevent OpenXML zero-height geometry bug)
+                slide.addShape(pptx.shapes.RECTANGLE, {
+                    x: 0.6, y: 1.35, w: 12.13, h: 0.02,
+                    fill: { color: '334155' },
+                    line: { color: '334155', width: 0 }
+                });
+
+                // Clean text notes for PowerPoint
+                if (s.notes) {
+                    let cleanNotes = s.notes.replace(/<[^>]*>/g, '');
+                    slide.addNotes(cleanNotes);
+                }
+
+                // Layout Specifics per Slide
+                if (s.id === 1) {
+                    // Title Slide
+                    slide.addText("Proactive Server Monitoring & Alerts", {
+                        x: 0.6, y: 2.0, w: 12.13, h: 1.0,
+                        fontSize: 30, bold: true, color: 'FFFFFF', align: 'center', fontFace: 'Arial'
+                    });
+                    slide.addText("A Scalable, Real-Time Health & Anomaly Detection System built with Open-Source Technologies", {
+                        x: 1.0, y: 3.1, w: 11.33, h: 0.5,
+                        fontSize: 14, color: '94A3B8', align: 'center', fontFace: 'Arial'
+                    });
+
+                    // 3 Info Cards
+                    slide.addText("STUDENT DETAILS\nShuvranshu Samal\nID: 2022MT70100\nBITS Pilani (WILP Division)", {
+                        x: 0.8, y: 4.2, w: 3.6, h: 1.8,
+                        fontSize: 11, color: 'E2E8F0', fill: { color: '1E293B' },
+                        align: 'center', fontFace: 'Arial', lineSpacing: 18
+                    });
+                    slide.addText("SUPERVISOR & EXAMINER\nSunil Kumar Seth (Dev Lead)\nBishnu Nr. Panigrahi (Senior SE)\nLTM Bhubaneswar", {
+                        x: 4.8, y: 4.2, w: 3.6, h: 1.8,
+                        fontSize: 11, color: 'E2E8F0', fill: { color: '1E293B' },
+                        align: 'center', fontFace: 'Arial', lineSpacing: 18
+                    });
+                    slide.addText("DISSERTATION METADATA\nCourse: SEMTZG628T\nDuration: 4 Months\nSubmission: July 2026", {
+                        x: 8.8, y: 4.2, w: 3.6, h: 1.8,
+                        fontSize: 11, color: 'E2E8F0', fill: { color: '1E293B' },
+                        align: 'center', fontFace: 'Arial', lineSpacing: 18
+                    });
+
+                } else if (s.id === 5) {
+                    // Literature Table with Proper Cell Fill Objects
+                    let headerStyle = { bold: true, color: '38BDF8', fill: { color: '1E293B' }, fontFace: 'Arial', fontSize: 10 };
+                    let cellStyle = { color: 'CBD5E1', fill: { color: '0F172A' }, fontFace: 'Arial', fontSize: 9 };
+                    let rows = [
+                        [
+                            { text: 'Author(s) & Year', options: headerStyle },
+                            { text: 'Research Title', options: headerStyle },
+                            { text: 'Methodology', options: headerStyle },
+                            { text: 'Key Findings', options: headerStyle },
+                            { text: 'Relevance to Project', options: headerStyle }
+                        ],
+                        [
+                            { text: 'Islam et al. (2023)', options: cellStyle },
+                            { text: 'Deep Learning IoT System', options: cellStyle },
+                            { text: 'IoT Sensors -> CNN + Attention', options: cellStyle },
+                            { text: 'Real-time health anomaly alerts', options: cellStyle },
+                            { text: 'Cloud alert processing model', options: cellStyle }
+                        ],
+                        [
+                            { text: 'Ahila et al. (2023)', options: cellStyle },
+                            { text: 'AI IoMT Architecture', options: cellStyle },
+                            { text: 'IoMT -> Hybrid ResNet ML', options: cellStyle },
+                            { text: 'High classification accuracy', options: cellStyle },
+                            { text: 'Multi-tier metric ingestion', options: cellStyle }
+                        ],
+                        [
+                            { text: 'Shukla, S. (2023)', options: cellStyle },
+                            { text: 'Real-time Streaming Analytics', options: cellStyle },
+                            { text: 'Data Streaming -> Analytics', options: cellStyle },
+                            { text: 'Early detection via streaming', options: cellStyle },
+                            { text: 'Low-latency telemetry streaming', options: cellStyle }
+                        ],
+                        [
+                            { text: 'Luis et al. (2025)', options: cellStyle },
+                            { text: 'Intelligent Server Monitoring', options: cellStyle },
+                            { text: 'CPU/RAM Telemetry -> ML', options: cellStyle },
+                            { text: 'Minimizes server downtime', options: cellStyle },
+                            { text: 'Closest Benchmark for project', options: cellStyle }
+                        ]
+                    ];
+                    slide.addTable(rows, {
+                        x: 0.6, y: 1.6, w: 12.13,
+                        colW: [2.0, 2.5, 2.8, 2.5, 2.33],
+                        border: { type: 'solid', color: '334155', pt: 1 }
+                    });
+
+                } else if (s.id === 12) {
+                    // Test Matrix Table
+                    let headerStyle = { bold: true, color: '38BDF8', fill: { color: '1E293B' }, fontFace: 'Arial', fontSize: 10 };
+                    let passStyle = { color: '34D399', bold: true, fill: { color: '0F172A' }, fontFace: 'Arial', fontSize: 9 };
+                    let descopedStyle = { color: 'FBBF24', bold: true, fill: { color: '0F172A' }, fontFace: 'Arial', fontSize: 9 };
+                    let cellStyle = { color: 'CBD5E1', fill: { color: '0F172A' }, fontFace: 'Arial', fontSize: 9 };
+
+                    let rows = [
+                        [
+                            { text: 'Test ID', options: headerStyle },
+                            { text: 'Description', options: headerStyle },
+                            { text: 'Expected Result', options: headerStyle },
+                            { text: 'Actual Result', options: headerStyle },
+                            { text: 'Status', options: headerStyle }
+                        ],
+                        [{ text: 'TC001', options: cellStyle }, { text: 'Login with valid credentials', options: cellStyle }, { text: 'User logs in successfully', options: cellStyle }, { text: 'User logged in & redirected', options: cellStyle }, { text: 'PASS', options: passStyle }],
+                        [{ text: 'TC002', options: cellStyle }, { text: 'Login with invalid credentials', options: cellStyle }, { text: 'Show error message', options: cellStyle }, { text: 'Failed attempt with correct error', options: cellStyle }, { text: 'PASS', options: passStyle }],
+                        [{ text: 'TC003', options: cellStyle }, { text: 'Real-time metric data update', options: cellStyle }, { text: 'Dashboard updates dynamically', options: cellStyle }, { text: 'Live charts render updated metrics', options: cellStyle }, { text: 'PASS', options: passStyle }],
+                        [{ text: 'TC004', options: cellStyle }, { text: 'CPU threshold breach alert', options: cellStyle }, { text: 'Trigger alert when CPU > limit', options: cellStyle }, { text: 'Alert banner & email triggered', options: cellStyle }, { text: 'PASS', options: passStyle }],
+                        [{ text: 'TC005', options: cellStyle }, { text: 'Validate alert config changes', options: cellStyle }, { text: 'Save & apply new thresholds', options: cellStyle }, { text: 'Thresholds updated in DB', options: cellStyle }, { text: 'PASS', options: passStyle }],
+                        [{ text: 'TC006', options: cellStyle }, { text: 'Generate 24h performance report', options: cellStyle }, { text: 'Generate report with valid data', options: cellStyle }, { text: 'Report generated accurately', options: cellStyle }, { text: 'PASS', options: passStyle }],
+                        [{ text: 'TC007', options: cellStyle }, { text: 'Extreme high data load stress', options: cellStyle }, { text: 'Maintain performance under load', options: cellStyle }, { text: 'Deferred to future cloud phase', options: cellStyle }, { text: 'DE-SCOPED', options: descopedStyle }],
+                        [{ text: 'TC008', options: cellStyle }, { text: 'Validate User Management', options: cellStyle }, { text: 'Add new user with role', options: cellStyle }, { text: 'User created & authenticated', options: cellStyle }, { text: 'PASS', options: passStyle }],
+                        [{ text: 'TC009', options: cellStyle }, { text: 'Validate data retention', options: cellStyle }, { text: 'Data persists after re-login', options: cellStyle }, { text: 'Data persisted accurately', options: cellStyle }, { text: 'PASS', options: passStyle }],
+                        [{ text: 'TC010', options: cellStyle }, { text: 'Export report functionality', options: cellStyle }, { text: 'Export report to text/PDF', options: cellStyle }, { text: 'File exported successfully', options: cellStyle }, { text: 'PASS', options: passStyle }]
+                    ];
+                    slide.addTable(rows, {
+                        x: 0.6, y: 1.5, w: 12.13,
+                        colW: [1.2, 3.2, 3.2, 3.2, 1.33],
+                        border: { type: 'solid', color: '334155', pt: 1 }
+                    });
+
+                } else {
+                    // General Slide Bullet Points
+                    let slideBullets = getSlideBullets(s.id);
+                    slide.addText(slideBullets, {
+                        x: 0.8, y: 1.7, w: 11.73, h: 4.8,
+                        fontFace: 'Arial', lineSpacing: 22
+                    });
+                }
+
+                // Footer Text
+                slide.addText("BITS Pilani WILP | Shuvranshu Samal (2022MT70100) | LTM Bhubaneswar", {
+                    x: 0.6, y: 6.8, w: 12.13, h: 0.3,
+                    fontSize: 9, color: '64748B', align: 'center', fontFace: 'Arial'
+                });
+            });
+
+            pptx.writeFile({ fileName: 'Proactive_Server_Monitoring_Viva_Presentation.pptx' });
+        }
+
+        // Initialize First Slide
+        buildSidebar();
+        renderSlide(currentSlideIndex);
+    </script>
+</body>
+</html>
