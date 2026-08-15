@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
                 $update_pass_stmt = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
                 if ($update_pass_stmt->execute([$new_hash, $current_user_id])) {
                     $_SESSION['success_msg'] = "Password changed successfully.";
-                    log_security_event('Password Changed', 'User ' . $user['email'] . ' changed their password successfully.');
+                    log_security_event('Password Changed', 'User ' . $user['email'] . ' changed their password successfully.', $current_user_id);
                 } else {
                     $_SESSION['error_msg'] = "Failed to update password.";
                 }
@@ -73,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
             exit;
         } else {
             $_SESSION['error_msg'] = "Incorrect old password.";
-            log_security_event('Password Change Failed', 'User ' . $user['email'] . ' entered incorrect old password.');
+            log_security_event('Password Change Failed', 'User ' . $user['email'] . ' entered incorrect old password.', $current_user_id);
             header('Location: profile.php');
             exit;
         }

@@ -729,6 +729,10 @@ $unread_count = $notif_res['unread_count'] ?? 0;
     // Global Toast Handling
     $global_success = $success_msg ?? $_SESSION['success_msg'] ?? $success_message ?? '';
     $global_error = $error_msg ?? $_SESSION['error_msg'] ?? $error_message ?? '';
+    if (!empty($suppress_global_toast)) {
+        $global_error = '';
+        $global_success = '';
+    }
     unset($_SESSION['success_msg'], $_SESSION['error_msg']);
     ?>
 
@@ -820,11 +824,8 @@ $unread_count = $notif_res['unread_count'] ?? 0;
                     <li><a href="reports.php"
                             class="nav-link <?php echo $current_page === 'reports.php' ? 'active' : ''; ?>"><i
                                 class="fa-solid fa-file-invoice"></i> Reports</a></li>
-                    <li><a href="ai_assistant.php"
-                            class="nav-link <?php echo $current_page === 'ai_assistant.php' ? 'active' : ''; ?>"><i
-                                class="fa-solid fa-robot" style="color:#c084fc;"></i> AI Assistant</a></li>
                 <?php else: ?>
-                    <!-- Public Links ONLY when Logged Out (Vlog & Contact visible ONLY when logged out) -->
+                    <!-- Public Links ONLY when Logged Out (Vlog & Contact) -->
                     <li><a href="vlog.php" class="nav-link <?php echo $current_page === 'vlog.php' ? 'active' : ''; ?>"><i
                                 class="fa-solid fa-newspaper"></i> Vlog</a></li>
                     <li><a href="contact.php"
@@ -849,6 +850,32 @@ $unread_count = $notif_res['unread_count'] ?? 0;
                             <i class="fa-solid fa-bell"></i>
                             <?php if ($unread_count > 0): ?>
                                 <span class="notif-badge" id="notifBadge"><?php echo $unread_count; ?></span>
+                                <script>
+                                    (function() {
+                                        try {
+                                            var localRead = parseInt(localStorage.getItem('notifications_read_at') || '0', 10);
+                                            var localCleared = parseInt(localStorage.getItem('notifications_cleared_at') || '0', 10);
+                                            var lastRead = Math.max(localRead, localCleared);
+                                            var latestAlertTime = <?php 
+                                                $max_ts = 0;
+                                                foreach ($notifications as $n) {
+                                                    if (isset($n['severity']) && ($n['severity'] === 'Critical' || $n['severity'] === 'Warning' || $n['severity'] === 'Medium')) {
+                                                        $ts = isset($n['unix_time']) ? $n['unix_time'] * 1000 : (isset($n['timestamp']) ? strtotime($n['timestamp']) * 1000 : 0);
+                                                        if ($ts > $max_ts) $max_ts = $ts;
+                                                    }
+                                                }
+                                                echo $max_ts;
+                                            ?>;
+                                            if (lastRead > 0 && latestAlertTime > 0 && lastRead >= latestAlertTime) {
+                                                var badge = document.getElementById('notifBadge');
+                                                if (badge) {
+                                                    badge.style.display = 'none';
+                                                    badge.remove();
+                                                }
+                                            }
+                                        } catch(e){}
+                                    })();
+                                </script>
                             <?php endif; ?>
                         </button>
 
@@ -919,29 +946,27 @@ $unread_count = $notif_res['unread_count'] ?? 0;
                     class="fa-solid fa-bell" style="color:#fbbf24;"></i> Real-Time Alerts</a>
             <a href="grafana.php"
                 class="sidebar-item-link <?php echo $current_page === 'grafana.php' ? 'active' : ''; ?>"><i
-                    class="fa-solid fa-chart-line" style="color:#ff9900;"></i> Grafana Console</a>
+                    class="fa-solid fa-chart-line" style="color:#34d399;"></i> Grafana Analytics</a>
             <a href="backup_management.php"
                 class="sidebar-item-link <?php echo $current_page === 'backup_management.php' ? 'active' : ''; ?>"><i
-                    class="fa-solid fa-database" style="color:#34d399;"></i> Backup & Recovery</a>
+                    class="fa-solid fa-database" style="color:#f43f5e;"></i> Backup & Recovery</a>
             <a href="security_logs.php"
                 class="sidebar-item-link <?php echo $current_page === 'security_logs.php' ? 'active' : ''; ?>"><i
-                    class="fa-solid fa-shield-halved" style="color:#38bdf8;"></i> Security Audit Logs</a>
+                    class="fa-solid fa-shield-halved" style="color:#eab308;"></i> Security Logs</a>
             <a href="reports.php"
                 class="sidebar-item-link <?php echo $current_page === 'reports.php' ? 'active' : ''; ?>"><i
-                    class="fa-solid fa-file-invoice" style="color:#c084fc;"></i> System Health Reports</a>
-            <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
-                <a href="users.php" class="sidebar-item-link <?php echo $current_page === 'users.php' ? 'active' : ''; ?>"><i
-                        class="fa-solid fa-users" style="color:#f43f5e;"></i> User Management</a>
+                    class="fa-solid fa-file-invoice" style="color:#38bdf8;"></i> System Reports</a>
+            <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
+                <a href="users.php"
+                    class="sidebar-item-link <?php echo $current_page === 'users.php' ? 'active' : ''; ?>"><i
+                        class="fa-solid fa-users-gear" style="color:#fb7185;"></i> User Management</a>
                 <a href="manage_vlogs.php"
                     class="sidebar-item-link <?php echo $current_page === 'manage_vlogs.php' ? 'active' : ''; ?>"><i
-                        class="fa-solid fa-blog" style="color:#fbbf24;"></i> Manage Vlogs</a>
+                        class="fa-solid fa-newspaper" style="color:#a855f7;"></i> Manage Vlogs</a>
                 <a href="contact_messages.php"
                     class="sidebar-item-link <?php echo $current_page === 'contact_messages.php' ? 'active' : ''; ?>"><i
                         class="fa-solid fa-envelope" style="color:#34d399;"></i> Contact Messages</a>
             <?php endif; ?>
-            <a href="ai_assistant.php"
-                class="sidebar-item-link <?php echo $current_page === 'ai_assistant.php' ? 'active' : ''; ?>"><i
-                    class="fa-solid fa-robot" style="color:#a855f7;"></i> AI System Assistant</a>
 
             <div class="sidebar-heading" style="margin-top: auto;">Account</div>
             <a href="profile.php"
@@ -950,14 +975,14 @@ $unread_count = $notif_res['unread_count'] ?? 0;
             <a href="logout.php" class="sidebar-item-link" style="color:#f87171;"><i
                     class="fa-solid fa-right-from-bracket"></i> Logout Session</a>
         </div>
-
-        <!-- Floating AI Chatbot Launcher Widget Button -->
-        <div class="ai-floating-widget">
-            <a href="ai_assistant.php" class="ai-launcher-btn" title="Ask AI Assistant">
-                <i class="fa-solid fa-robot"></i>
-            </a>
-        </div>
     <?php endif; ?>
+
+    <!-- Floating AI Chatbot Launcher Widget Button (Available Public & Authenticated) -->
+    <div class="ai-floating-widget">
+        <a href="ai_assistant.php" class="ai-launcher-btn" title="Ask AI Assistant">
+            <i class="fa-solid fa-robot"></i>
+        </a>
+    </div>
 
     <script>
         // Left Sidebar Toggle Functionality
@@ -977,8 +1002,14 @@ $unread_count = $notif_res['unread_count'] ?? 0;
             });
         }
 
-        // Initialize lastReadTime from PHP session or default to 0
-        window.lastReadTime = <?php echo isset($_SESSION['notifications_read_at']) ? $_SESSION['notifications_read_at'] * 1000 : 0; ?>;
+        // Initialize read & cleared timestamps from browser localStorage and PHP session
+        const localReadTime = parseInt(localStorage.getItem('notifications_read_at') || '0', 10);
+        const serverReadTime = <?php echo isset($_SESSION['notifications_read_at']) ? $_SESSION['notifications_read_at'] * 1000 : 0; ?>;
+        window.lastReadTime = Math.max(localReadTime, serverReadTime);
+
+        const localClearedTime = parseInt(localStorage.getItem('notifications_cleared_at') || '0', 10);
+        const serverClearedTime = <?php echo isset($_SESSION['notifications_cleared']) ? $_SESSION['notifications_cleared'] * 1000 : 0; ?>;
+        window.notificationsClearedAt = Math.max(localClearedTime, serverClearedTime);
 
         function toggleNotifications() {
             const el = document.getElementById('notifDropdown');
@@ -987,7 +1018,10 @@ $unread_count = $notif_res['unread_count'] ?? 0;
                 el.classList.toggle('show');
 
                 if (isOpening) {
-                    window.lastReadTime = Date.now(); // Mark as read locally immediately
+                    const now = Date.now();
+                    window.lastReadTime = now;
+                    localStorage.setItem('notifications_read_at', now.toString());
+
                     const badge = document.getElementById('notifBadge');
                     if (badge) badge.remove();
 
@@ -999,6 +1033,12 @@ $unread_count = $notif_res['unread_count'] ?? 0;
         }
 
         function clearAllNotifications() {
+            const now = Date.now();
+            window.lastReadTime = now;
+            window.notificationsClearedAt = now;
+            localStorage.setItem('notifications_read_at', now.toString());
+            localStorage.setItem('notifications_cleared_at', now.toString());
+
             const formData = new FormData();
             formData.append('action', 'clear_notifications');
 
@@ -1015,8 +1055,6 @@ $unread_count = $notif_res['unread_count'] ?? 0;
 
                     const clearBtn = document.querySelector('.clear-notif-btn');
                     if (clearBtn) clearBtn.remove();
-
-                    window.notificationsClearedAt = Date.now();
                 });
         }
 

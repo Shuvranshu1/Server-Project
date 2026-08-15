@@ -12,6 +12,13 @@ $flash_success = '';
 if (isset($_SESSION['flash_success'])) {
     $flash_success = $_SESSION['flash_success'];
     unset($_SESSION['flash_success']);
+} elseif (isset($_SESSION['success_msg'])) {
+    $flash_success = $_SESSION['success_msg'];
+    unset($_SESSION['success_msg']);
+}
+
+if (!empty($flash_success)) {
+    $suppress_global_toast = true;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -22,26 +29,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($username) || empty($password)) {
         $error = "All input fields marked with an asterisk (*) are mandatory.";
     } else {
-        // 2. Fetch user by fullName OR Email (using positional parameters)
-        $stmt = $pdo->prepare("SELECT * FROM users WHERE fullName = ? OR email = ? LIMIT 1");
-        $stmt->execute([$username, $username]);
+        // 2. Fetch user by username, fullName OR Email (case-insensitive)
+        $stmt = $pdo->prepare("SELECT * FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(fullName) = LOWER(?) OR LOWER(email) = LOWER(?) LIMIT 1");
+        $stmt->execute([$username, $username, $username]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
         // 3. Check credentials
         if ($user && password_verify($password, $user['password'])) {
-            // Check if user has an email set (fall back to default if needed)
-            $user_email = !empty($user['email']) ? $user['email'] : ($username . '@example.com');
+            $user_email = !empty($user['email']) ? strtolower(trim($user['email'])) : (strtolower(trim($username)) . '@example.com');
+            $display_name = !empty($user['fullName']) ? $user['fullName'] : (!empty($user['username']) ? $user['username'] : $user_email);
 
             // Save pending login details in session
-            $_SESSION['pending_login_user_id'] = $user['id'];
+            $_SESSION['pending_login_user_id'] = (int)$user['id'];
             $_SESSION['pending_login_email'] = $user_email;
-            $_SESSION['pending_login_username'] = $user['fullName'];
-            $_SESSION['pending_login_role'] = $user['role'];
+            $_SESSION['pending_login_username'] = $display_name;
+            $_SESSION['pending_login_role'] = $user['role'] ?? 'user';
 
             // Generate and Send 6-digit OTP (valid for 90s) with username in email
-            generate_and_send_otp($user_email, 'login', $user['fullName']);
+            generate_and_send_otp($user_email, 'login', $display_name);
 
-            log_security_event('Login Password Verified', 'Credentials valid, sending OTP to ' . $user_email, $user['id']);
+            log_security_event('Login Password Verified', 'Credentials valid, sending OTP to ' . $user_email, (int)$user['id']);
 
             // Redirect to OTP Verification page
             header('Location: verify_otp.php?purpose=login');
@@ -65,7 +72,7 @@ require_once __DIR__ . '/header.php';
         </div>
 
         <?php if (!empty($flash_success)): ?>
-            <div class="alert alert-success">
+            <div class="alert alert-success alert-auto-dismiss">
                 <i class="fa-solid fa-circle-check"></i>
                 <span><?php echo htmlspecialchars($flash_success); ?></span>
             </div>
@@ -268,6 +275,12 @@ require_once __DIR__ . '/header.php';
 .auth-footer a:hover {
     text-decoration: underline;
 }
+
+.alert-auto-dismiss {
+    transition: opacity 0.6s ease, transform 0.6s ease, max-height 0.6s ease, margin 0.6s ease, padding 0.6s ease;
+    overflow: hidden;
+    max-height: 120px;
+}
 </style>
 
 <script>
@@ -281,6 +294,25 @@ function togglePasswordVisibility(inputId, icon) {
         icon.classList.replace('fa-eye-slash', 'fa-eye');
     }
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+    const autoDismissAlerts = document.querySelectorAll('.alert-auto-dismiss');
+    autoDismissAlerts.forEach(function(alert) {
+        setTimeout(function() {
+            alert.style.opacity = '0';
+            alert.style.transform = 'translateY(-10px)';
+            alert.style.maxHeight = '0px';
+            alert.style.paddingTop = '0px';
+            alert.style.paddingBottom = '0px';
+            alert.style.marginTop = '0px';
+            alert.style.marginBottom = '0px';
+            alert.style.border = 'none';
+            setTimeout(function() {
+                alert.style.display = 'none';
+            }, 600);
+        }, 3500); // 3.5 seconds
+    });
+});
 </script>
 
 <?php require_once __DIR__ . '/footer.php'; ?>

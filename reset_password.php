@@ -28,7 +28,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $pdo->prepare("UPDATE users SET password = :pass WHERE email = :email");
             $stmt->execute([':pass' => $hashed, ':email' => $email]);
 
-            log_security_event('Password Reset Complete', 'Password successfully reset for ' . $email);
+            $u_stmt = $pdo->prepare("SELECT id FROM users WHERE email = :email LIMIT 1");
+            $u_stmt->execute([':email' => $email]);
+            $target_uid = $u_stmt->fetchColumn();
+
+            log_security_event('Password Reset Complete', 'Password successfully reset for ' . $email, $target_uid ? (int)$target_uid : null);
 
             unset($_SESSION['verified_reset_email']);
 

@@ -53,8 +53,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_btn'])) {
                     // Insert user into DB
                     $stmt = $pdo->prepare("INSERT INTO users (email, fullName, password, role, is_verified) VALUES (?, ?, ?, ?, 1)");
                     $stmt->execute([$reg['email'], $reg['fullName'], $reg['password_hash'], $reg['role']]);
+                    $new_user_id = (int)$pdo->lastInsertId();
                     
-                    log_security_event('Registration Complete', 'User registered and verified: ' . $reg['fullName']);
+                    log_security_event('Registration Complete', 'User registered and verified: ' . $reg['fullName'] . ' (' . $reg['email'] . ')', $new_user_id);
                     
                     // Send Welcome & Success Email to the newly registered user
                     send_welcome_email($reg['email'], $reg['fullName']);

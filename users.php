@@ -14,6 +14,9 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
 
 $success_message = '';
 $error_message = '';
+$open_modal = $_SESSION['open_modal'] ?? '';
+$form_fullName = $_SESSION['form_fullName'] ?? '';
+$form_email = $_SESSION['form_email'] ?? '';
 
 if (isset($_SESSION['success_msg'])) {
     $success_message = $_SESSION['success_msg'];
@@ -23,6 +26,14 @@ if (isset($_SESSION['error_msg'])) {
     $error_message = $_SESSION['error_msg'];
     unset($_SESSION['error_msg']);
 }
+unset($_SESSION['open_modal'], $_SESSION['form_fullName'], $_SESSION['form_email']);
+
+// Backfill missing username columns for login compatibility
+try {
+    $pdo->exec("UPDATE users SET username = SUBSTRING_INDEX(email, '@', 1) WHERE username IS NULL OR username = ''");
+} catch (\PDOException $e) {
+    // Ignore if backfill fails
+}
 
 // Handle CRUD Operations
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -30,27 +41,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = $_POST['action'];
 
         if ($action === 'create') {
-            $fullName = trim($_POST['fullName']);
-            $email = trim($_POST['email']);
-            $password = $_POST['password'];
+            $fullName = trim($_POST['fullName'] ?? '');
+            $email = strtolower(trim($_POST['email'] ?? ''));
+            $password = $_POST['password'] ?? '';
             $role = 'user'; // Hardcoded to user
 
             if (empty($fullName) || empty($email) || empty($password)) {
                 $_SESSION['error_msg'] = "Full Name, Email, and Password are required.";
+                $_SESSION['open_modal'] = 'addModal';
+                $_SESSION['form_fullName'] = $fullName;
+                $_SESSION['form_email'] = $email;
+            } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $_SESSION['error_msg'] = "Please enter a valid email address.";
+                $_SESSION['open_modal'] = 'addModal';
+                $_SESSION['form_fullName'] = $fullName;
+                $_SESSION['form_email'] = $email;
             } else {
-                // Check if email exists
-                $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
-                $stmt->execute([$email]);
-                if ($stmt->fetch()) {
-                    $_SESSION['error_msg'] = "Email already exists.";
+                // 1. Password Policy Validation
+                $pass_check = validate_password_policy($password);
+                if (!$pass_check['valid']) {
+                    $_SESSION['error_msg'] = $pass_check['message'];
+                    $_SESSION['open_modal'] = 'addModal';
+                    $_SESSION['form_fullName'] = $fullName;
+                    $_SESSION['form_email'] = $email;
                 } else {
-                    $hashed_password = password_hash($password, PASSWORD_DEFAULT);
-                    $stmt = $pdo->prepare("INSERT INTO users (email, fullName, password, role, is_verified) VALUES (?, ?, ?, ?, 1)");
-                    if ($stmt->execute([$email, $fullName, $hashed_password, $role])) {
-                        $_SESSION['success_msg'] = "User added successfully.";
-                        log_security_event('User Created', "Admin created user: $fullName ($email)", $_SESSION['user_id'] ?? $_SESSION['user']);
+                    // 2. Email Uniqueness Check (checks users table AND active self-registration OTPs)
+                    if (check_user_exists('', $email)) {
+                        $_SESSION['error_msg'] = "A user with this email is already registered. Please log in or create a user with a different email address.";
+                        $_SESSION['open_modal'] = 'addModal';
+                        $_SESSION['form_fullName'] = $fullName;
+                        $_SESSION['form_email'] = $email;
                     } else {
-                        $_SESSION['error_msg'] = "Error adding user.";
+                        $username = explode('@', $email)[0];
+                        $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+                        $stmt = $pdo->prepare("INSERT INTO users (username, email, fullName, password, role, is_verified) VALUES (?, ?, ?, ?, ?, 1)");
+                        if ($stmt->execute([$username, $email, $fullName, $hashed_password, $role])) {
+                            $new_id = (int)$pdo->lastInsertId();
+                            
+                            // Send email notification with account details to newly created user
+                            send_admin_user_created_email($email, $fullName, $password);
+
+                            $_SESSION['success_msg'] = "User added successfully. Account details and credentials have been sent to " . htmlspecialchars($email) . ".";
+                            log_security_event('User Created', "Admin created user: $fullName ($email)", $new_id);
+                        } else {
+                            $_SESSION['error_msg'] = "Error adding user.";
+                            $_SESSION['open_modal'] = 'addModal';
+                            $_SESSION['form_fullName'] = $fullName;
+                            $_SESSION['form_email'] = $email;
+                        }
                     }
                 }
             }
@@ -60,12 +98,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'update') {
             $id = (int)$_POST['id'];
-            $fullName = trim($_POST['fullName']);
-            $email = trim($_POST['email']);
+            $fullName = trim($_POST['fullName'] ?? '');
+            $email = strtolower(trim($_POST['email'] ?? ''));
             $role = 'user'; // Hardcoded to user
-            $password = $_POST['password'];
+            $password = $_POST['password'] ?? '';
 
-            // Prevent editing the default master admin
+            // Prevent editing the default master admin by other admins
             if ($id === 1 && ($_SESSION['user_id'] ?? $_SESSION['user']) !== 1) {
                 $_SESSION['error_msg'] = "Master Admin cannot be edited by other admins.";
                 header('Location: users.php');
@@ -74,25 +112,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (empty($fullName) || empty($email)) {
                 $_SESSION['error_msg'] = "Full Name and Email are required.";
+            } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $_SESSION['error_msg'] = "Please enter a valid email address.";
             } else {
                 // Check if email is taken by another user
-                $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ? AND id != ?");
+                $stmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(email) = ? AND id != ?");
                 $stmt->execute([$email, $id]);
                 if ($stmt->fetch()) {
-                    $_SESSION['error_msg'] = "Email already exists.";
+                    $_SESSION['error_msg'] = "Email is already taken by another user.";
                 } else {
+                    $username = explode('@', $email)[0];
                     if (!empty($password)) {
+                        $pass_check = validate_password_policy($password);
+                        if (!$pass_check['valid']) {
+                            $_SESSION['error_msg'] = $pass_check['message'];
+                            header('Location: users.php');
+                            exit;
+                        }
                         $hashed_password = password_hash($password, PASSWORD_DEFAULT);
-                        $stmt = $pdo->prepare("UPDATE users SET email = ?, fullName = ?, password = ?, role = ? WHERE id = ?");
-                        $params = [$email, $fullName, $hashed_password, $role, $id];
+                        $stmt = $pdo->prepare("UPDATE users SET username = ?, email = ?, fullName = ?, password = ?, role = ? WHERE id = ?");
+                        $params = [$username, $email, $fullName, $hashed_password, $role, $id];
                     } else {
-                        $stmt = $pdo->prepare("UPDATE users SET email = ?, fullName = ?, role = ? WHERE id = ?");
-                        $params = [$email, $fullName, $role, $id];
+                        $stmt = $pdo->prepare("UPDATE users SET username = ?, email = ?, fullName = ?, role = ? WHERE id = ?");
+                        $params = [$username, $email, $fullName, $role, $id];
                     }
 
                     if ($stmt->execute($params)) {
                         $_SESSION['success_msg'] = "User updated successfully.";
-                        log_security_event('User Updated', "Admin updated user ID: $id", $_SESSION['user_id'] ?? $_SESSION['user']);
+                        log_security_event('User Updated', "Admin updated user ID: $id ($email)", $id);
                     } else {
                         $_SESSION['error_msg'] = "Error updating user.";
                     }
@@ -138,21 +185,21 @@ $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 10;
 $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 if ($page < 1) $page = 1;
 $offset = ($page - 1) * $limit;
-$current_user_id = $_SESSION['user_id'] ?? $_SESSION['user'];
-
-// Count total
-$count_stmt = $pdo->prepare("SELECT COUNT(*) FROM users WHERE role != 'admin' AND id != ?");
-$count_stmt->execute([$current_user_id]);
-$total_users = $count_stmt->fetchColumn();
+// Count total (all system users including admins)
+$count_stmt = $pdo->query("SELECT COUNT(*) FROM users");
+$total_users = (int)$count_stmt->fetchColumn();
 $total_pages = $total_users > 0 ? ceil($total_users / $limit) : 1;
 
-// Fetch users with pagination
-$stmt = $pdo->prepare("SELECT id, email, fullName, role, created_at, is_verified FROM users WHERE role != 'admin' AND id != ? ORDER BY id ASC LIMIT ? OFFSET ?");
-$stmt->bindValue(1, $current_user_id, PDO::PARAM_INT);
-$stmt->bindValue(2, $limit, PDO::PARAM_INT);
-$stmt->bindValue(3, $offset, PDO::PARAM_INT);
+// Fetch users with pagination: Admins first, then regular users ordered by creation date/time
+$stmt = $pdo->prepare("SELECT id, email, fullName, role, created_at, is_verified FROM users ORDER BY CASE WHEN role = 'admin' THEN 0 ELSE 1 END, created_at ASC, id ASC LIMIT ? OFFSET ?");
+$stmt->bindValue(1, $limit, PDO::PARAM_INT);
+$stmt->bindValue(2, $offset, PDO::PARAM_INT);
 $stmt->execute();
 $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+if ($open_modal === 'addModal') {
+    $suppress_global_toast = true;
+}
 
 $page_title = "User Management - Server Health";
 require_once __DIR__ . '/header.php';
@@ -236,6 +283,33 @@ require_once __DIR__ . '/header.php';
     .btn-save:hover { background: #2563eb; }
     .btn-danger-action { background: #ef4444; border: none; color: white; padding: 0.6rem 1.5rem; border-radius: 8px; cursor: pointer; font-weight: 500; }
     .btn-danger-action:hover { background: #dc2626; }
+
+    .input-wrapper { position: relative; display: flex; align-items: center; }
+    .toggle-pass { position: absolute; right: 1rem; color: #64748b; cursor: pointer; transition: color 0.2s; }
+    .toggle-pass:hover { color: #ffffff; }
+
+    .pass-rules {
+        background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+        padding: 0.8rem 1rem; margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.4rem;
+    }
+    .rule-item { font-size: 0.82rem; color: #94a3b8; display: flex; align-items: center; gap: 0.5rem; transition: color 0.2s; }
+    .rule-item.valid { color: #10b981; }
+    .rule-item.valid i { color: #10b981; }
+    .rule-item.invalid { color: #f87171; }
+
+    .modal-alert-danger {
+        background: rgba(239, 68, 68, 0.15);
+        border: 1px solid rgba(239, 68, 68, 0.35);
+        color: #f87171;
+        padding: 0.85rem 1rem;
+        border-radius: 10px;
+        margin-bottom: 1.2rem;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 0.9rem;
+        line-height: 1.4;
+    }
 </style>
 
 <div class="page-container">
@@ -249,6 +323,18 @@ require_once __DIR__ . '/header.php';
         </button>
     </div>
 
+    <?php if (!empty($success_message)): ?>
+        <div class="alert alert-success alert-auto-dismiss" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399; padding: 0.8rem 1.2rem; border-radius: 8px; margin-bottom: 1.5rem;">
+            <i class="fa-solid fa-circle-check"></i> <?php echo htmlspecialchars($success_message); ?>
+        </div>
+    <?php endif; ?>
+
+    <?php if (!empty($error_message) && $open_modal !== 'addModal'): ?>
+        <div class="alert alert-danger alert-auto-dismiss" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; padding: 0.8rem 1.2rem; border-radius: 8px; margin-bottom: 1.5rem;">
+            <i class="fa-solid fa-triangle-exclamation"></i> <?php echo htmlspecialchars($error_message); ?>
+        </div>
+    <?php endif; ?>
+
     <div class="glass-card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
             <h3 style="color: #f1f5f9; font-size: 1.2rem; margin: 0;"><i class="fa-solid fa-users" style="color: #f43f5e; margin-right: 0.5rem;"></i> User List (<?php echo $total_users; ?>)</h3>
@@ -257,7 +343,7 @@ require_once __DIR__ . '/header.php';
             <table class="custom-table">
             <thead>
                 <tr>
-                    <th>ID</th>
+                    <th style="width: 70px;">#</th>
                     <th>User</th>
                     <th>Role</th>
                     <th>Status</th>
@@ -266,9 +352,12 @@ require_once __DIR__ . '/header.php';
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($users as $u): ?>
+                <?php 
+                $sno = $offset + 1;
+                foreach ($users as $u): 
+                ?>
                     <tr>
-                        <td style="color:#94a3b8;">#<?php echo $u['id']; ?></td>
+                        <td style="color:#94a3b8; font-weight: 600;">#<?php echo $sno++; ?></td>
                         <td>
                             <div style="font-weight: 600;"><?php echo htmlspecialchars($u['fullName'] ?? 'N/A'); ?></div>
                             <div style="font-size: 0.8rem; color: #94a3b8;"><?php echo htmlspecialchars($u['email']); ?></div>
@@ -324,19 +413,38 @@ require_once __DIR__ . '/header.php';
             <h3>Add New User</h3>
             <button class="close-modal" onclick="closeModal('addModal')"><i class="fa-solid fa-xmark"></i></button>
         </div>
+
+        <?php if (!empty($error_message) && $open_modal === 'addModal'): ?>
+            <div class="modal-alert-danger">
+                <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.1rem; flex-shrink: 0;"></i>
+                <span><?php echo htmlspecialchars($error_message); ?></span>
+            </div>
+        <?php endif; ?>
+
         <form method="POST" action="users.php">
             <input type="hidden" name="action" value="create">
             <div class="form-group">
-                <label>Full Name</label>
-                <input type="text" name="fullName" class="form-control" required placeholder="John Doe">
+                <label>Full Name<span style="color:#f87171;">*</span></label>
+                <input type="text" name="fullName" class="form-control" required placeholder="John Doe" value="<?php echo htmlspecialchars($form_fullName); ?>">
             </div>
             <div class="form-group">
-                <label>Email Address</label>
-                <input type="email" name="email" class="form-control" required placeholder="john@example.com">
+                <label>Email Address<span style="color:#f87171;">*</span></label>
+                <input type="email" name="email" class="form-control" required placeholder="john@example.com" value="<?php echo htmlspecialchars($form_email); ?>">
             </div>
             <div class="form-group">
-                <label>Password</label>
-                <input type="password" name="password" class="form-control" required placeholder="Enter secure password">
+                <label>Password<span style="color:#f87171;">*</span></label>
+                <div class="input-wrapper">
+                    <input type="password" name="password" id="add_password" class="form-control" required placeholder="Enter secure password" oninput="validateLivePassword('add_password', 'add-rule-')">
+                    <i class="fa-solid fa-eye toggle-pass" onclick="togglePasswordVisibility('add_password', this)"></i>
+                </div>
+                <!-- Dynamic Password Requirement Checklist -->
+                <div class="pass-rules">
+                    <div class="rule-item" id="add-rule-length"><i class="fa-solid fa-circle-xmark"></i> 9 to 20 characters</div>
+                    <div class="rule-item" id="add-rule-upper"><i class="fa-solid fa-circle-xmark"></i> At least 1 uppercase letter (A-Z)</div>
+                    <div class="rule-item" id="add-rule-lower"><i class="fa-solid fa-circle-xmark"></i> At least 1 lowercase letter (a-z)</div>
+                    <div class="rule-item" id="add-rule-number"><i class="fa-solid fa-circle-xmark"></i> At least 1 numeric digit (0-9)</div>
+                    <div class="rule-item" id="add-rule-special"><i class="fa-solid fa-circle-xmark"></i> Only allowed special character: @</div>
+                </div>
             </div>
             <div class="modal-actions">
                 <button type="button" class="btn-cancel" onclick="closeModal('addModal')">Cancel</button>
@@ -357,16 +465,27 @@ require_once __DIR__ . '/header.php';
             <input type="hidden" name="action" value="update">
             <input type="hidden" name="id" id="edit_id">
             <div class="form-group">
-                <label>Full Name</label>
+                <label>Full Name<span style="color:#f87171;">*</span></label>
                 <input type="text" name="fullName" id="edit_fullName" class="form-control" required>
             </div>
             <div class="form-group">
-                <label>Email Address</label>
+                <label>Email Address<span style="color:#f87171;">*</span></label>
                 <input type="email" name="email" id="edit_email" class="form-control" required>
             </div>
             <div class="form-group">
                 <label>New Password <small style="color:#64748b;">(Leave blank to keep current)</small></label>
-                <input type="password" name="password" class="form-control" placeholder="Enter new password">
+                <div class="input-wrapper">
+                    <input type="password" name="password" id="edit_password" class="form-control" placeholder="Enter new password" oninput="validateLivePassword('edit_password', 'edit-rule-')">
+                    <i class="fa-solid fa-eye toggle-pass" onclick="togglePasswordVisibility('edit_password', this)"></i>
+                </div>
+                <!-- Dynamic Password Requirement Checklist for Edit -->
+                <div class="pass-rules">
+                    <div class="rule-item" id="edit-rule-length"><i class="fa-solid fa-circle-xmark"></i> 9 to 20 characters</div>
+                    <div class="rule-item" id="edit-rule-upper"><i class="fa-solid fa-circle-xmark"></i> At least 1 uppercase letter (A-Z)</div>
+                    <div class="rule-item" id="edit-rule-lower"><i class="fa-solid fa-circle-xmark"></i> At least 1 lowercase letter (a-z)</div>
+                    <div class="rule-item" id="edit-rule-number"><i class="fa-solid fa-circle-xmark"></i> At least 1 numeric digit (0-9)</div>
+                    <div class="rule-item" id="edit-rule-special"><i class="fa-solid fa-circle-xmark"></i> Only allowed special character: @</div>
+                </div>
             </div>
             <div class="modal-actions">
                 <button type="button" class="btn-cancel" onclick="closeModal('editModal')">Cancel</button>
@@ -407,6 +526,8 @@ require_once __DIR__ . '/header.php';
         document.getElementById('edit_id').value = user.id;
         document.getElementById('edit_fullName').value = user.fullName || '';
         document.getElementById('edit_email').value = user.email;
+        document.getElementById('edit_password').value = '';
+        validateLivePassword('edit_password', 'edit-rule-');
         openModal('editModal');
     }
 
@@ -416,12 +537,69 @@ require_once __DIR__ . '/header.php';
         openModal('deleteModal');
     }
 
+    function togglePasswordVisibility(inputId, icon) {
+        const input = document.getElementById(inputId);
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.replace('fa-eye', 'fa-eye-slash');
+        } else {
+            input.type = 'password';
+            icon.classList.replace('fa-eye-slash', 'fa-eye');
+        }
+    }
+
+    function validateLivePassword(inputId, prefix) {
+        const input = document.getElementById(inputId);
+        if (!input) return;
+        const val = input.value;
+
+        updateRule(prefix + 'length', val.length >= 9 && val.length <= 20);
+        updateRule(prefix + 'upper', /[A-Z]/.test(val));
+        updateRule(prefix + 'lower', /[a-z]/.test(val));
+        updateRule(prefix + 'number', /[0-9]/.test(val));
+        const hasAt = /@/.test(val);
+        const noOtherSpecial = !/[^A-Za-z0-9@]/.test(val);
+        updateRule(prefix + 'special', hasAt && noOtherSpecial);
+    }
+
+    function updateRule(elementId, isValid) {
+        const el = document.getElementById(elementId);
+        if (!el) return;
+        const icon = el.querySelector('i');
+        if (isValid) {
+            el.className = 'rule-item valid';
+            icon.className = 'fa-solid fa-circle-check';
+        } else {
+            el.className = 'rule-item invalid';
+            icon.className = 'fa-solid fa-circle-xmark';
+        }
+    }
+
     // Close modals on outside click
     window.onclick = function(event) {
         if (event.target.classList.contains('modal-overlay')) {
             event.target.classList.remove('show');
         }
     }
+
+    // Auto-dismiss alert popups after 2.5 seconds (2500ms) & handle modal reopening
+    document.addEventListener('DOMContentLoaded', function() {
+        const alerts = document.querySelectorAll('.alert-auto-dismiss');
+        alerts.forEach(function(alert) {
+            setTimeout(function() {
+                alert.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+                alert.style.opacity = '0';
+                alert.style.transform = 'translateY(-10px)';
+                setTimeout(function() {
+                    alert.style.display = 'none';
+                }, 600);
+            }, 2500);
+        });
+
+        <?php if ($open_modal === 'addModal'): ?>
+            openModal('addModal');
+        <?php endif; ?>
+    });
 </script>
 
 <?php require_once __DIR__ . '/footer.php'; ?>

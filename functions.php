@@ -18,6 +18,8 @@ require_once __DIR__ . '/smtp_mailer.php';
 
 if (isset($_POST['action']) && $_POST['action'] === 'clear_notifications') {
     $_SESSION['notifications_cleared'] = time();
+    $_SESSION['notifications_read_at'] = time();
+    session_write_close();
     echo json_encode(['success' => true]);
     exit;
 }
@@ -25,23 +27,50 @@ if (isset($_POST['action']) && $_POST['action'] === 'clear_notifications') {
 // Handle notification mark read request (dismisses unread badge counter)
 if (isset($_POST['action']) && $_POST['action'] === 'mark_notifications_read') {
     $_SESSION['notifications_read_at'] = time();
+    session_write_close();
     echo json_encode(['success' => true]);
     exit;
 }
 
-// Auto-populate logged-in user email and fullName if session exists
-if ((isset($_SESSION['user']) || isset($_SESSION['user_id'])) && empty($_SESSION['user_email']) && isset($pdo)) {
+// Active Session User Verification & Synchronization:
+// Automatically log out user if their account record no longer exists in DB (e.g. deleted by admin)
+if ((isset($_SESSION['user']) || isset($_SESSION['user_id'])) && isset($pdo)) {
     try {
-        $user_id = $_SESSION['user'] ?? $_SESSION['user_id'];
-        $stmt_u = $pdo->prepare("SELECT email, fullName FROM users WHERE id = ? LIMIT 1");
-        $stmt_u->execute([$user_id]);
-        $u_data = $stmt_u->fetch(PDO::FETCH_ASSOC);
-        if ($u_data) {
-            $_SESSION['user_email'] = $u_data['email'];
-            $_SESSION['fullName'] = $u_data['fullName'];
+        $check_uid = (int)($_SESSION['user_id'] ?? $_SESSION['user']);
+        if ($check_uid > 0) {
+            $stmt_chk = $pdo->prepare("SELECT id, email, fullName, role FROM users WHERE id = ? LIMIT 1");
+            $stmt_chk->execute([$check_uid]);
+            $current_db_user = $stmt_chk->fetch(PDO::FETCH_ASSOC);
+
+            if (!$current_db_user) {
+                // User account deleted by Admin! Destroy session and force auto-logout
+                $_SESSION = [];
+                if (ini_get("session.use_cookies")) {
+                    $params = session_get_cookie_params();
+                    setcookie(session_name(), '', time() - 42000,
+                        $params["path"], $params["domain"],
+                        $params["secure"], $params["httponly"]
+                    );
+                }
+                session_destroy();
+                session_start();
+                $_SESSION['error_msg'] = "Your account has been deleted by an administrator. You have been logged out.";
+
+                if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
+                    echo json_encode(['error' => 'Account deleted', 'redirect' => 'login.php']);
+                    exit;
+                }
+                header('Location: login.php');
+                exit;
+            } else {
+                // Sync session variables with latest database state
+                $_SESSION['user_email'] = $current_db_user['email'];
+                $_SESSION['fullName'] = $current_db_user['fullName'];
+                $_SESSION['role'] = $current_db_user['role'];
+            }
         }
     } catch (\Exception $e) {
-        error_log("Failed to fetch logged in user info: " . $e->getMessage());
+        error_log("Failed active session user check: " . $e->getMessage());
     }
 }
 
@@ -51,6 +80,28 @@ if ((isset($_SESSION['user']) || isset($_SESSION['user_id'])) && empty($_SESSION
 function log_security_event($event_type, $description, $user_id = null) {
     global $pdo;
     try {
+        // Automatically capture session user ID if omitted
+        if ($user_id === null) {
+            if (isset($_SESSION['user_id']) && is_numeric($_SESSION['user_id'])) {
+                $user_id = (int)$_SESSION['user_id'];
+            } elseif (isset($_SESSION['user']) && is_numeric($_SESSION['user'])) {
+                $user_id = (int)$_SESSION['user'];
+            }
+        }
+
+        // If user_id is still null, attempt to extract email from description and look up user_id
+        if ($user_id === null && !empty($description) && isset($pdo)) {
+            if (preg_match('/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', $description, $matches)) {
+                $found_email = $matches[0];
+                $u_stmt = $pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+                $u_stmt->execute([$found_email]);
+                $uid = $u_stmt->fetchColumn();
+                if ($uid) {
+                    $user_id = (int)$uid;
+                }
+            }
+        }
+
         $ip_address = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
         $stmt = $pdo->prepare("INSERT INTO security_logs (event_type, description, user_id, ip_address) 
                                VALUES (:event_type, :description, :user_id, :ip_address)");
@@ -103,10 +154,22 @@ function check_user_exists($fullName, $email) {
         $stmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(email) = :email LIMIT 1");
         $stmt->execute([':email' => $email]);
     } else {
-        $stmt = $pdo->prepare("SELECT id FROM users WHERE fullName = :fullName OR LOWER(email) = :email LIMIT 1");
+        $stmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(fullName) = LOWER(:fullName) OR LOWER(email) = :email OR LOWER(username) = LOWER(:fullName) LIMIT 1");
         $stmt->execute([':fullName' => $fullName, ':email' => $email]);
     }
-    return $stmt->fetch() ? true : false;
+    if ($stmt->fetch()) {
+        return true;
+    }
+
+    if (!empty($email)) {
+        $stmt_otp = $pdo->prepare("SELECT id FROM otps WHERE LOWER(email) = :email AND purpose = 'registration' AND expires_at > NOW() LIMIT 1");
+        $stmt_otp->execute([':email' => $email]);
+        if ($stmt_otp->fetch()) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -237,6 +300,69 @@ function send_welcome_email($email, $fullName) {
 
     send_email_via_smtp($email, $subject, $message);
     log_security_event('Welcome Email Sent', 'Registration welcome email sent to: ' . $fullName);
+}
+
+/**
+ * Send Email Notification with credentials when Admin creates an account for a User
+ */
+function send_admin_user_created_email($email, $fullName, $password) {
+    $subject = "Account Created - Welcome to Server Health Monitoring System!";
+    $login_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://" . ($_SERVER['HTTP_HOST'] ?? 'localhost') . "/pages/login.php";
+
+    $message = "
+    <html>
+    <head>
+      <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
+        .container { max-width: 580px; margin: 0 auto; background: #1e293b; padding: 35px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 15px 30px rgba(0,0,0,0.5); }
+        .header { text-align: center; border-bottom: 1px solid #334155; padding-bottom: 20px; margin-bottom: 25px; }
+        .header h2 { color: #3b82f6; margin: 0; font-size: 24px; font-weight: 700; }
+        .title { font-size: 18px; color: #ffffff; margin-bottom: 15px; font-weight: 600; }
+        .details-box { background: #0f172a; padding: 20px; border-radius: 10px; border: 1px solid #334155; margin: 20px 0; font-size: 14px; color: #cbd5e1; line-height: 1.8; }
+        .badge { background: rgba(59, 130, 246, 0.2); color: #60a5fa; padding: 3px 8px; border-radius: 6px; font-size: 12px; border: 1px solid rgba(59, 130, 246, 0.4); }
+        .btn-login { display: inline-block; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff !important; padding: 12px 28px; text-decoration: none; border-radius: 8px; font-weight: 600; margin-top: 20px; text-align: center; }
+        .footer { font-size: 12px; color: #64748b; text-align: center; border-top: 1px solid #334155; padding-top: 15px; margin-top: 30px; }
+      </style>
+    </head>
+    <body>
+      <div class='container'>
+        <div class='header'>
+          <h2>Server Health Monitoring</h2>
+        </div>
+        <div class='title'>
+          Hello <strong>" . htmlspecialchars($fullName) . "</strong>,
+        </div>
+        <p style='color: #cbd5e1; font-size: 15px; line-height: 1.6;'>
+          An administrator has set up a new user account for you on the <strong>Server Health Monitoring System</strong>. Below are your login credentials and details:
+        </p>
+
+        <div class='details-box'>
+          <div style='margin-bottom: 12px; font-weight: 600; color: #38bdf8; font-size: 15px;'>&#128100; Account Credentials & Overview:</div>
+          <div style='margin-bottom: 6px;'>&bull; <strong>Full Name:</strong> " . htmlspecialchars($fullName) . "</div>
+          <div style='margin-bottom: 6px;'>&bull; <strong>Email Address:</strong> " . htmlspecialchars($email) . "</div>
+          <div style='margin-bottom: 6px;'>&bull; <strong>Password:</strong> <code style='background: #1e293b; padding: 3px 8px; border-radius: 4px; color: #fbbf24; border: 1px solid #334155; font-size: 14px;'>" . htmlspecialchars($password) . "</code></div>
+          <div style='margin-bottom: 6px;'>&bull; <strong>Assigned Role:</strong> <span class='badge'>User</span></div>
+          <div>&bull; <strong>Account Status:</strong> <span style='color: #34d399;'>&#10004; Verified</span></div>
+        </div>
+
+        <p style='color: #94a3b8; font-size: 13px; line-height: 1.5;'>
+          &#9888; <strong>Security Notice:</strong> We recommend logging in and changing your password under your Profile settings after your first login.
+        </p>
+
+        <div style='text-align: center; margin-top: 25px;'>
+          <a href='" . htmlspecialchars($login_url) . "' class='btn-login'>Log In to Your Account &rarr;</a>
+        </div>
+
+        <div class='footer'>
+          Server Health Monitoring System &bull; System Administrator Dispatch
+        </div>
+      </div>
+    </body>
+    </html>
+    ";
+
+    send_email_via_smtp($email, $subject, $message);
+    log_security_event('Welcome Email Sent', 'Admin user creation email sent to: ' . $fullName . ' (' . $email . ')');
 }
 
 /**

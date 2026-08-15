@@ -15,18 +15,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "Input field marked with an asterisk (*) is mandatory.";
     } else {
         // Find user by Username or Email using positional parameters
-        $stmt = $pdo->prepare("SELECT email FROM users WHERE username = ? OR email = ? LIMIT 1");
+        $stmt = $pdo->prepare("SELECT id, email FROM users WHERE username = ? OR email = ? LIMIT 1");
         $stmt->execute([$identifier, $identifier]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($user && !empty($user['email'])) {
             $email = $user['email'];
+            $found_user_id = (int)$user['id'];
             $_SESSION['pending_reset_email'] = $email;
 
             // Generate and send 6-digit OTP (expires in 90s)
             generate_and_send_otp($email, 'forgot_password');
 
-            log_security_event('Forgot Password OTP Sent', 'OTP sent to ' . $email);
+            log_security_event('Forgot Password OTP Sent', 'OTP sent to ' . $email, $found_user_id);
             header('Location: verify_otp.php?purpose=forgot_password');
             exit;
         } else {
